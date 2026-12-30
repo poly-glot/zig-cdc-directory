@@ -80,9 +80,8 @@ class ConnectorProofTest {
 
         var check = CompletableFuture.supplyAsync(proof::sync);
         awaited(checking);
-        var report = proof.observe(DELETED);
+        proof.observe(DELETED);
 
-        assertThat(report.sync()).isNull();
         assertThat(check).isNotDone();
 
         answered.countDown();

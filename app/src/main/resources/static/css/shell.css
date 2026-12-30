@@ -145,9 +145,7 @@ ol {
     text-decoration: none;
 }
 
-.switch__option[aria-pressed='true'],
-[data-store='mysql'] .switch__option[value='mysql'],
-[data-store='elasticsearch'] .switch__option[value='elasticsearch'] {
+.switch__option[aria-pressed='true'] {
     background: var(--black);
     color: var(--white);
     font-weight: 500;

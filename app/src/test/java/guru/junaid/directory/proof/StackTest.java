@@ -122,7 +122,7 @@ class StackTest {
 
         proof.startRebuild();
         var deadline = Instant.now().plus(Duration.ofMinutes(3));
-        while (rebuild.isRunning() && Instant.now().isBefore(deadline)) {
+        while ("running".equals(proof.rebuild().state()) && Instant.now().isBefore(deadline)) {
             Thread.sleep(200);
         }
 
@@ -139,10 +139,9 @@ class StackTest {
 
             return database.sql("SELECT UNIX_TIMESTAMP(NOW(6))").query(BigDecimal.class).single();
         });
-        var nanos = committedAt.movePointRight(9).longValueExact();
 
         var report = proof.observe(new Change(
-                kind, Instant.ofEpochSecond(0, nanos), category, link == null ? List.of() : List.of(link), rows));
+                kind, RowVersions.instant(committedAt), category, link == null ? List.of() : List.of(link), rows));
         System.out.println(kind + " " + report.documents() + " " + report.stages() + " " + report.connector());
 
         return report;

@@ -1,9 +1,6 @@
 .shell {
-    height: 100dvh;
-}
-
-.shell:has(.main--desk) {
     --edge: clamp(16px, 2vw, 24px);
+    height: 100dvh;
 }
 
 .main--desk {

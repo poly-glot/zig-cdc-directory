@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class OutcomeTest {
 
-    private static final ChangeReport NOTHING = new ChangeReport(null, null, null, null, null);
+    private static final ChangeReport NOTHING = new ChangeReport(null, null, null, null);
 
     @Test
     void aChangeSearchNeverShowedDoesNotReadAsSuccess() {

@@ -8,8 +8,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.zaxxer.hikari.HikariDataSource;
 import guru.junaid.directory.catalog.Change;
 import guru.junaid.directory.catalog.ChangeKind;
+import java.io.IOException;
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -41,7 +41,7 @@ class ChangeTrackingIntegrationTest {
     }
 
     @BeforeEach
-    void seed() {
+    void seed() throws IOException {
         STORES.seed();
         STORES.copy(MUSIC, GUITAR, BUSINESS);
         STORES.copyLinksOf(GUITAR);
@@ -179,7 +179,7 @@ class ChangeTrackingIntegrationTest {
                 .query(BigDecimal.class)
                 .single();
 
-        assertThat(versions.claim(saved)).hasValue(RowVersion.written("links", "id", SLIDE_GUITAR, instant(updatedAt)));
+        assertThat(versions.claim(saved)).hasValue(RowVersion.written("links", "id", SLIDE_GUITAR, RowVersions.instant(updatedAt)));
     }
 
     @Test
@@ -247,10 +247,6 @@ class ChangeTrackingIntegrationTest {
     private static Change change(ChangeKind kind, Long... links) {
         var now = database.sql("SELECT UNIX_TIMESTAMP(NOW(6))").query(BigDecimal.class).single();
 
-        return new Change(kind, instant(now), MUSIC, List.of(links), 1);
-    }
-
-    private static Instant instant(BigDecimal epochSeconds) {
-        return Instant.ofEpochSecond(0, epochSeconds.movePointRight(9).longValueExact());
+        return new Change(kind, RowVersions.instant(now), MUSIC, List.of(links), 1);
     }
 }

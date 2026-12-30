@@ -21,7 +21,6 @@ export default [
         rules: {
             eqeqeq: ['error', 'always'],
             'no-console': ['warn', { allow: ['warn', 'error'] }],
-            'no-unused-vars': ['warn', { argsIgnorePattern: '^_' }],
             'no-var': 'error',
             'prefer-const': 'error',
         },

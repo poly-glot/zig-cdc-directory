@@ -12,6 +12,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
@@ -19,6 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
+import org.springframework.core.io.ClassPathResource;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,10 +50,8 @@ final class SeededElasticsearch implements AutoCloseable {
                             .withBasicCredentials("elastic", PASSWORD)
                             .withStartupTimeout(Duration.ofMinutes(3)));
 
-    SeededElasticsearch start() {
+    void start() {
         container.start();
-
-        return this;
     }
 
     String url() {
@@ -58,8 +59,8 @@ final class SeededElasticsearch implements AutoCloseable {
     }
 
     void seed(TextEmbedder embedder) throws Exception {
-        put("/links", resource("links-mapping.json"));
-        put("/categories", resource("categories-mapping.json"));
+        put("/links", mapping("links"));
+        put("/categories", mapping("categories"));
 
         List<String[]> categories = rows("categories.tsv");
         Map<String, String[]> categoriesById = categories.stream().collect(toMap(row -> row[0], Function.identity()));
@@ -147,12 +148,12 @@ final class SeededElasticsearch implements AutoCloseable {
     }
 
     static List<String[]> rows(String name) throws IOException {
-        return resource(name).lines().map(line -> line.split("\t", -1)).toList();
+        var table = new ClassPathResource("search/" + name).getContentAsString(UTF_8);
+
+        return table.lines().map(line -> line.split("\t", -1)).toList();
     }
 
-    private static String resource(String name) throws IOException {
-        try (var stream = SeededElasticsearch.class.getResourceAsStream("/search/" + name)) {
-            return new String(stream.readAllBytes(), UTF_8);
-        }
+    private static String mapping(String index) throws IOException {
+        return Files.readString(Path.of("../elasticsearch", index + ".json"));
     }
 }

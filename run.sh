@@ -19,12 +19,12 @@ connector_log() {
 }
 
 load_when_empty() {
-    tables_are_empty && [ -f load/load.sh ] || return 0
+    tables_are_empty || return 0
 
     docker compose rm --stop --force app cdc
     docker volume rm --force zigcdc-demo_cdc-state > /dev/null
     curl -fsS -X DELETE "$elasticsearch/categories,links?ignore_unavailable=true" > /dev/null
-    sh load/load.sh "$@"
+    python3 load/load.py "$@"
 }
 
 create_missing_indices() {
@@ -73,12 +73,11 @@ up() {
 stack_test() {
     docker run --rm \
         --network zigcdc-demo_default --network zigcdc-demo_control \
-        -v "$PWD/app:/app" -v zigcdc-m2:/root/.m2 -v zigcdc-demo_cdc-state:/state \
-        -v "$PWD/elasticsearch:/mappings:ro" \
+        -v "$PWD:/repo" -v zigcdc-m2:/root/.m2 -v zigcdc-demo_cdc-state:/state \
         -e CDC_STATE_DIR=/state -e DOCKER_URL=http://docker-proxy:2375 \
-        -e ELASTICSEARCH_URL=http://elasticsearch:9200 -e MAPPINGS_DIR=/mappings \
+        -e ELASTICSEARCH_URL=http://elasticsearch:9200 -e MAPPINGS_DIR=/repo/elasticsearch \
         -e MYSQL_HOST=mysql -e STACK_TEST=1 \
-        -w /app maven:3.9-eclipse-temurin-25 ./mvnw -B test -Dtest=StackTest
+        -w /repo/app maven:3.9-eclipse-temurin-25 ./mvnw -B test -Dtest=StackTest
 }
 
 case "${1:-up}" in

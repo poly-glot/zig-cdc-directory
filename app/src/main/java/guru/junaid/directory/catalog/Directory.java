@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.Set;
 
 public interface Directory {
+    int HITS_PER_PAGE = 10;
     int LINKS_PER_PAGE = 25;
     int LINKS_LISTED = 10_000;
 

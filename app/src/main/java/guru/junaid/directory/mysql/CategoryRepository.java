@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -21,30 +22,17 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, Long> 
 
     List<CategoryEntity> findByParentIdOrderByName(long parentId);
 
-    default List<CategoryEntity> findByTypedName(String typed, Limit limit) {
+    default List<CategoryEntity> findByTypedName(String typed, Sort order, Limit limit) {
         var spaced = SubtreeLinks.escaped(typed.replace('_', ' ').strip()) + "%";
 
-        return findByNameLike(spaced.replace(' ', '_'), spaced, limit);
-    }
-
-    default List<CategoryEntity> findByTypedNameOrderByPath(String typed, Limit limit) {
-        var spaced = SubtreeLinks.escaped(typed.replace('_', ' ').strip()) + "%";
-
-        return findByNameLikeOrderByPath(spaced.replace(' ', '_'), spaced, limit);
+        return findByNameLike(spaced.replace(' ', '_'), spaced, order, limit);
     }
 
     @Query("""
             select c from CategoryEntity c
             where c.name like :indexed escape '\\' and replace(c.name, '_', ' ') like :spaced escape '\\'
             """)
-    List<CategoryEntity> findByNameLike(String indexed, String spaced, Limit limit);
-
-    @Query("""
-            select c from CategoryEntity c
-            where c.name like :indexed escape '\\' and replace(c.name, '_', ' ') like :spaced escape '\\'
-            order by c.path
-            """)
-    List<CategoryEntity> findByNameLikeOrderByPath(String indexed, String spaced, Limit limit);
+    List<CategoryEntity> findByNameLike(String indexed, String spaced, Sort order, Limit limit);
 
     boolean existsByParentId(long parentId);
 

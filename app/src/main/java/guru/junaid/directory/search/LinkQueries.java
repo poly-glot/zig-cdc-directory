@@ -2,6 +2,7 @@ package guru.junaid.directory.search;
 
 import co.elastic.clients.elasticsearch._types.aggregations.Aggregation;
 import co.elastic.clients.elasticsearch._types.query_dsl.TextQueryType;
+import guru.junaid.directory.catalog.Category;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -45,7 +46,7 @@ final class LinkQueries {
                         .should(own -> own.term(term -> term.field(PATH_FIELD).value(categoryPath)))
                         .should(below -> below.prefix(prefix -> prefix
                                 .field(PATH_FIELD)
-                                .value(categoryPath + CategoryDocument.NAME_SEPARATOR)))))))
+                                .value(categoryPath + Category.PATH_SEPARATOR)))))))
                 .withSort(sort -> sort.field(field -> field.field(PATH_FIELD)))
                 .withSort(sort -> sort.field(field -> field.field("id")));
     }

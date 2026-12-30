@@ -3,6 +3,7 @@ package guru.junaid.directory.mysql;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toMap;
 
+import guru.junaid.directory.catalog.Category;
 import guru.junaid.directory.catalog.Change;
 import guru.junaid.directory.catalog.ChangeKind;
 import guru.junaid.directory.catalog.LinkStatus;
@@ -137,7 +138,7 @@ public class CatalogAdmin {
         var newAncestors = parent.lineageIds();
 
         categories.moveSubtree(categoryId, parentId,
-                category.getPath(), parent.getPath() + CategoryEntity.PATH_SEPARATOR + category.getName(),
+                category.getPath(), parent.getPath() + Category.PATH_SEPARATOR + category.getName(),
                 category.getIdPath(), parent.getIdPath() + categoryId + "/",
                 parent.getTop());
         addToSubtrees(oldAncestors, -moved);
@@ -314,10 +315,7 @@ public class CatalogAdmin {
     }
 
     private static Instant instant(BigDecimal epochSeconds) {
-        var seconds = epochSeconds.longValue();
-        var nanos = epochSeconds.subtract(BigDecimal.valueOf(seconds)).movePointRight(9).longValue();
-
-        return Instant.ofEpochSecond(seconds, nanos);
+        return Instant.ofEpochSecond(0, epochSeconds.movePointRight(9).longValueExact());
     }
 
     private static String slug(String name) {

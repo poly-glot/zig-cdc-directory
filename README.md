@@ -50,7 +50,7 @@ fill the search index.
 ```
 
 On empty tables `run.sh` stops the connector and the application, deletes the two indices and the
-connector's saved state, runs `load/load.sh` (options after `up` are passed to it), and then
+connector's saved state, runs `load/load.py` (options after `up` are passed to it), and then
 starts the connector. The loader writes with the binary log off, so it needs the MySQL root user,
 and the connector copies the rows with its snapshot, not from the binlog. The full
 load took 321 s and the snapshot about 170 s (see Measured at full size).
@@ -465,12 +465,11 @@ From `app`:
 ./mvnw test -P no-checks      # unit tests only, no Docker needed
 ```
 
-The same gate without a local JDK, from `app`:
+The same gate without a local JDK, from the root:
 
 ```sh
-docker run --rm -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -v "$PWD":/app \
-    -v "$PWD/../models":/models:ro -v zigcdc-m2:/root/.m2 \
-    -v /var/run/docker.sock:/var/run/docker.sock -w /app \
+docker run --rm -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -v "$PWD":/repo \
+    -v zigcdc-m2:/root/.m2 -v /var/run/docker.sock:/var/run/docker.sock -w /repo/app \
     maven:3.9-eclipse-temurin-25 ./mvnw -B clean verify
 ```
 

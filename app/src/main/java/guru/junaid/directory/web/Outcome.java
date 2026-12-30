@@ -28,7 +28,7 @@ record Outcome(String sentence, boolean spread, String read, String acknowledged
                 format.milliseconds(stages.searchable()),
                 percent(stages.acknowledged(), stages.searchable()),
                 events,
-                ProofView.of(report.sync(), report.connector()),
+                ProofView.of(null, report.connector()),
                 select);
     }
 

@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FindBugsFilter>
     <Match>
-        <Class name="guru.junaid.directory.DirectoryApplication"/>
-    </Match>
-
-    <Match>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
         <Or>
             <Package name="guru.junaid.directory.catalog"/>
@@ -15,17 +11,5 @@
     <Match>
         <Bug pattern="VA_FORMAT_STRING_USES_NEWLINE"/>
         <Class name="guru.junaid.directory.mysql.MySqlDirectory"/>
-    </Match>
-
-    <Match>
-        <Bug pattern="SE_BAD_FIELD"/>
-    </Match>
-
-    <Match>
-        <Bug pattern="SE_NO_SERIALVERSIONID"/>
-    </Match>
-
-    <Match>
-        <Class name="~.*\$\$SpringCGLIB\$\$.*"/>
     </Match>
 </FindBugsFilter>

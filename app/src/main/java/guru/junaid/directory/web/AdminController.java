@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -92,7 +93,7 @@ class AdminController {
     @GetMapping("/find/categories")
     String findCategories(@RequestParam String q, Model model) {
         var prefix = typed(q);
-        var matches = prefix.isEmpty() ? List.<CategoryEntity>of() : categories.findByTypedName(prefix, MATCHES);
+        var matches = prefix.isEmpty() ? List.<CategoryEntity>of() : categories.findByTypedName(prefix, Sort.unsorted(), MATCHES);
 
         model.addAttribute("matches", matches);
         model.addAttribute("parents", parentsAmong(matches));
@@ -129,7 +130,7 @@ class AdminController {
         var text = typed(q);
         var named = text.isEmpty()
                 ? List.<CategoryEntity>of()
-                : categories.findByTypedNameOrderByPath(text, Limit.of(PARENTS_SHOWN + 1));
+                : categories.findByTypedName(text, Sort.by("path"), Limit.of(PARENTS_SHOWN + 1));
         var candidates = Stream.concat(numbered(text).stream(), named.stream().limit(PARENTS_SHOWN))
                 .filter(match -> subtree == null || !match.getIdPath().startsWith(subtree))
                 .toList();

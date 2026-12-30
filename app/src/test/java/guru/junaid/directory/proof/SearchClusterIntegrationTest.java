@@ -16,7 +16,7 @@ class SearchClusterIntegrationTest {
 
     @BeforeAll
     static void start() {
-        STORES.start();
+        STORES.startSearch();
     }
 
     @AfterAll

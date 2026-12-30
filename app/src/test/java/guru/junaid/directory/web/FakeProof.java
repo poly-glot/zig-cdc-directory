@@ -45,13 +45,13 @@ class FakeProof implements Proof {
     @Override
     public ChangeReport observe(Change change) {
         if (silent) {
-            return new ChangeReport(null, null, null, null, null);
+            return new ChangeReport(null, null, null, null);
         }
 
         var documents = change.rows() == 0 ? 0 : Math.max(change.rows(), 4);
         var stages = new Stages(Duration.ofMillis(1), Duration.ofMillis(61), Duration.ofMillis(90));
 
-        return new ChangeReport(documents, stages, List.of("event line"), new SyncCheck(2, 2, true),
+        return new ChangeReport(documents, stages, List.of("event line"),
                 new ConnectorFigures(3_100_000L, 0.0, 1_000_000L));
     }
 

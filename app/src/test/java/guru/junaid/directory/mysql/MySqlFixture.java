@@ -1,6 +1,6 @@
 package guru.junaid.directory.mysql;
 
-import static org.testcontainers.utility.MountableFile.forClasspathResource;
+import static org.testcontainers.utility.MountableFile.forHostPath;
 
 import guru.junaid.directory.catalog.TextEmbedder;
 import java.util.Arrays;
@@ -20,10 +20,10 @@ public class MySqlFixture {
 
     @Bean
     @ServiceConnection
-    MySQLContainer mySqlServer() {
+    public static MySQLContainer mySqlServer() {
         return new MySQLContainer("mysql:8.4")
                 .withDatabaseName("directory")
-                .withCopyFileToContainer(forClasspathResource("mysql-test-schema.sql"), "/docker-entrypoint-initdb.d/schema.sql");
+                .withCopyFileToContainer(forHostPath("../mysql/schema.sql"), "/docker-entrypoint-initdb.d/schema.sql");
     }
 
     @Bean

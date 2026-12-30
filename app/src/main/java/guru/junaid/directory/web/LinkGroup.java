@@ -1,6 +1,6 @@
 package guru.junaid.directory.web;
 
-import static guru.junaid.directory.web.Format.PATH_SEPARATOR;
+import static guru.junaid.directory.catalog.Category.PATH_SEPARATOR;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toList;
 

@@ -9,7 +9,6 @@
 
     <rule ref="category/java/bestpractices.xml">
         <exclude name="GuardLogStatement"/>
-        <exclude name="LooseCoupling"/>
         <exclude name="UseVarargs"/>
     </rule>
 
@@ -22,10 +21,6 @@
         <exclude name="ShortVariable"/>
         <exclude name="LongVariable"/>
         <exclude name="ShortMethodName"/>
-        <exclude name="ShortClassName"/>
-        <exclude name="ClassNamingConventions"/>
-        <exclude name="TooManyStaticImports"/>
-        <exclude name="UnnecessaryImport"/>
         <exclude name="UseExplicitTypes"/>
         <exclude name="FieldDeclarationsShouldBeAtStartOfClass"/>
         <exclude name="LambdaCanBeMethodReference"/>
@@ -36,15 +31,10 @@
         <exclude name="LoosePackageCoupling"/>
         <exclude name="TooManyMethods"/>
         <exclude name="ExcessiveImports"/>
-        <exclude name="DataClass"/>
         <exclude name="AvoidCatchingGenericException"/>
         <exclude name="CouplingBetweenObjects"/>
         <exclude name="UseUtilityClass"/>
-        <exclude name="TooManyFields"/>
-        <exclude name="SignatureDeclareThrowsException"/>
         <exclude name="UseObjectForClearerAPI"/>
-        <exclude name="ExcessiveParameterList"/>
-        <exclude name="AvoidUncheckedExceptionsInSignatures"/>
     </rule>
 
     <rule ref="category/java/errorprone.xml">

@@ -21,8 +21,6 @@ record CategoryDocument(
         @Field(name = "link_count") int linkCount,
         @Field(name = "subtree_count") int subtreeCount) {
 
-    static final String NAME_SEPARATOR = " › ";
-
     Category toCategory() {
         return new Category(id, parentId, name, slug, path, top, linkCount, subtreeCount);
     }
@@ -32,7 +30,7 @@ record CategoryDocument(
                 .filter(part -> !part.isEmpty())
                 .mapToLong(Long::parseLong)
                 .toArray();
-        String[] names = path.split(NAME_SEPARATOR);
+        String[] names = path.split(Category.PATH_SEPARATOR);
 
         return IntStream.range(0, ids.length - 1)
                 .mapToObj(depth -> new Crumb(ids[depth], names[depth]))

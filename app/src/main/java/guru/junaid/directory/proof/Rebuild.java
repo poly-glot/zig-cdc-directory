@@ -60,10 +60,6 @@ class Rebuild {
         return status.get();
     }
 
-    boolean isRunning() {
-        return isRunning(status.get());
-    }
-
     boolean isFinished() {
         var current = status.get();
 
@@ -206,21 +202,13 @@ class Rebuild {
 
     private String mapping(String index) {
         var file = mappings.resolve(index + ".json");
-        var text = read(file);
+        var mapping = JsonMapper.shared().readTree(file);
 
-        if (!JsonMapper.shared().readTree(text).path("mappings").isObject()) {
+        if (!mapping.path("mappings").isObject()) {
             throw new IllegalStateException(file + " holds no mappings");
         }
 
-        return text;
-    }
-
-    private static String read(Path file) {
-        try {
-            return Files.readString(file);
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
+        return mapping.toString();
     }
 
     private static boolean isRunning(RebuildStatus status) {

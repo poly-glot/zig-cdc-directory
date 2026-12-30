@@ -154,17 +154,9 @@ async function toggle(button) {
 }
 
 function context(row) {
-    const { category, name, path, count, total, pending, listed } = headline()?.dataset ?? {};
-    const link = row && {
-        id: row.dataset.link,
-        title: row.dataset.title,
-        url: row.dataset.url,
-        description: row.dataset.description,
-        status: row.dataset.status,
-        path: row.dataset.path,
-    };
+    const link = row && { ...row.dataset, id: row.dataset.link };
 
-    return { category, name, path, count, total, pending, listed, link, links: selectedLinks() };
+    return { ...headline()?.dataset, link, links: selectedLinks() };
 }
 
 async function post(url, values) {

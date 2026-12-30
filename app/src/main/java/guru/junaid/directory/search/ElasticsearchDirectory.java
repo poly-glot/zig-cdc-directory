@@ -29,7 +29,6 @@ import org.springframework.stereotype.Component;
 @Component("elasticsearch")
 class ElasticsearchDirectory implements Directory {
 
-    private static final int HITS_PER_PAGE = 10;
     private static final int RESULT_WINDOW = LINKS_LISTED;
     private static final Pageable WHOLE_WINDOW = PageRequest.of(0, RESULT_WINDOW);
     private static final Pageable CANDIDATES = PageRequest.of(0, LinkQueries.CANDIDATES);

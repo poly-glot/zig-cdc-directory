@@ -1,5 +1,6 @@
 package guru.junaid.directory.mysql;
 
+import guru.junaid.directory.catalog.Category;
 import guru.junaid.directory.catalog.Directory;
 import guru.junaid.directory.catalog.Link;
 import guru.junaid.directory.catalog.LinkStatus;
@@ -96,6 +97,6 @@ public class SubtreeLinks {
     private JdbcClient.StatementSpec statement(String sql, CategoryEntity category, Kept kept) {
         return jdbc.sql(sql.formatted(kept.condition))
                 .param("path", category.getPath())
-                .param("below", escaped(category.getPath() + CategoryEntity.PATH_SEPARATOR) + "%");
+                .param("below", escaped(category.getPath() + Category.PATH_SEPARATOR) + "%");
     }
 }

@@ -15,8 +15,6 @@ import java.util.List;
 @Table(name = "categories")
 public class CategoryEntity {
 
-    static final String PATH_SEPARATOR = " › ";
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -49,7 +47,7 @@ public class CategoryEntity {
         child.parentId = parent.id;
         child.name = name;
         child.slug = slug;
-        child.path = parent.path + PATH_SEPARATOR + name;
+        child.path = parent.path + Category.PATH_SEPARATOR + name;
         child.idPath = "";
         child.top = parent.top;
         return child;
@@ -101,10 +99,6 @@ public class CategoryEntity {
 
     public String getTop() {
         return top;
-    }
-
-    public int getLinkCount() {
-        return linkCount;
     }
 
     public int getSubtreeCount() {

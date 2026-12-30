@@ -9,7 +9,6 @@ import guru.junaid.directory.catalog.SearchPage;
 import guru.junaid.directory.catalog.Store;
 import guru.junaid.directory.mysql.SubtreeLinks.Kept;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -20,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class MySqlDirectory implements Directory {
 
-    public static final int HITS_PER_PAGE = 10;
     public static final int COUNT_LIMIT = 1000;
 
     private static final String MATCH = "MATCH(l.title, l.description) AGAINST(:text)";
@@ -112,11 +110,7 @@ public class MySqlDirectory implements Directory {
     }
 
     private JdbcClient.StatementSpec statement(String sql, String text, Optional<String> top) {
-        Map<String, Object> params = top
-                .<Map<String, Object>>map(name -> Map.of("text", text, "top", name))
-                .orElseGet(() -> Map.of("text", text));
-
-        return jdbc.sql(sql).params(params);
+        return jdbc.sql(sql).param("text", text).param("top", top.orElse(null));
     }
 
     private static List<Category> toCategories(List<CategoryEntity> entities) {

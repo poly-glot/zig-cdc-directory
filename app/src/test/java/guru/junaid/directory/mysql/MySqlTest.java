@@ -32,7 +32,7 @@ abstract class MySqlTest {
 
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration
-    @ComponentScan(basePackageClasses = CatalogAdmin.class, useDefaultFilters = true,
+    @ComponentScan(basePackageClasses = CatalogAdmin.class,
             excludeFilters = @ComponentScan.Filter(org.springframework.boot.test.context.TestConfiguration.class))
     @Import(MySqlFixture.class)
     static class App {

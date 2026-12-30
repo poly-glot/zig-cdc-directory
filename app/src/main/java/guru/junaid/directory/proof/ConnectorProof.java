@@ -116,12 +116,11 @@ class ConnectorProof implements Proof {
                 searchableAt == null ? null : evidence.documents(change.kind()),
                 evidence.stages(change.committedAt(), searchableAt),
                 evidence.lines(),
-                null,
                 connector());
     }
 
     private ChangeReport unmeasured() {
-        return new ChangeReport(null, new Stages(null, null, null), null, null, connector());
+        return new ChangeReport(null, new Stages(null, null, null), null, connector());
     }
 
     private synchronized void beginObserving() {

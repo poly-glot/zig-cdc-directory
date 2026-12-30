@@ -11,16 +11,13 @@ class Reconciliation {
 
     record Totals(long count, long idSum, long updatedSum) {}
 
-    private static final String LINKS = """
+    private static final String TOTALS = """
             SELECT COUNT(*) AS count,
                    COALESCE(SUM(id % 1000003), 0) AS id_sum,
                    COALESCE(SUM(FLOOR(UNIX_TIMESTAMP(updated_at) * 1000) % 1000000), 0) AS updated_sum
-            FROM links WHERE status = 'approved'""";
-    private static final String CATEGORIES = """
-            SELECT COUNT(*) AS count,
-                   COALESCE(SUM(id % 1000003), 0) AS id_sum,
-                   COALESCE(SUM(FLOOR(UNIX_TIMESTAMP(updated_at) * 1000) % 1000000), 0) AS updated_sum
-            FROM categories""";
+            FROM\s""";
+    private static final String LINKS = TOTALS + "links WHERE status = 'approved'";
+    private static final String CATEGORIES = TOTALS + "categories";
     private static final Map<String, ?> AGGREGATIONS = Map.of(
             "aggs", Map.of(
                     "idSum", sum("doc['id'].value % 1000003"),

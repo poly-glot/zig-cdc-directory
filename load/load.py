@@ -12,7 +12,7 @@ import time
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA = HERE.parent / "mysql" / "schema.sql"
-DATA = pathlib.Path(os.environ.get("DATA_DIR", HERE.parent / ".data" / "full"))
+DATA = HERE.parent / ".data" / "full"
 
 ROOT_ID = 1
 VECTOR_RECORD = struct.Struct("<4xQ504x")
@@ -240,7 +240,7 @@ def local_infile(client):
 
 
 def arguments():
-    parser = argparse.ArgumentParser(prog="load.sh")
+    parser = argparse.ArgumentParser()
     parser.add_argument("--sample", type=int, metavar="N", help="load the first N links and every category")
     parser.add_argument("--truncate", action="store_true", help="replace tables that already hold rows")
     return parser.parse_args()
@@ -294,10 +294,7 @@ def summary(client, phases, tally):
     ):
         print(f"  {name}: {tally[name]:,}")
 
-    print("seconds")
-    for name, seconds in phases.items():
-        print(f"  {name}: {seconds:.1f}")
-    print(f"  total: {sum(phases.values()):.1f}")
+    print(f"total: {sum(phases.values()):.1f} s")
 
 
 if __name__ == "__main__":

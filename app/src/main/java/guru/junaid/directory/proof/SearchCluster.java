@@ -45,11 +45,7 @@ class SearchCluster {
     }
 
     void recreate(String index, String mapping) {
-        http.delete()
-                .uri("/" + index)
-                .retrieve()
-                .onStatus(status -> status == HttpStatus.NOT_FOUND, (request, response) -> {})
-                .toBodilessEntity();
+        http.delete().uri("/" + index + "?ignore_unavailable=true").retrieve().toBodilessEntity();
         http.put().uri("/" + index).contentType(MediaType.APPLICATION_JSON).body(mapping).retrieve().toBodilessEntity();
     }
 

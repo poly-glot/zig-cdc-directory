@@ -15,8 +15,6 @@ services:
       mysql:
         condition: service_healthy
     environment:
-      CDC_STATE_DIR: /state
-      CONNECTOR_CONTAINER: zigcdc-demo-cdc
       DOCKER_URL: http://docker-proxy:2375
       ELASTICSEARCH_URL: http://elasticsearch:9200
       EMBEDDING_MODEL_DIR: /models/bge-small-en-v1.5

@@ -9,6 +9,7 @@ import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
+import guru.junaid.directory.catalog.Category;
 import guru.junaid.directory.catalog.TextEmbedder;
 import java.io.IOException;
 import java.nio.LongBuffer;
@@ -66,7 +67,7 @@ final class OnnxTextEmbedder implements TextEmbedder, AutoCloseable {
     }
 
     static String documentText(String categoryPath, String title, String description) {
-        return Stream.of(categoryPath.replace(" › ", " > "), title, description)
+        return Stream.of(categoryPath.replace(Category.PATH_SEPARATOR, " > "), title, description)
                 .filter(not(String::isEmpty))
                 .collect(joining(". "))
                 .trim();

@@ -3,6 +3,7 @@ package guru.junaid.directory.proof;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import org.springframework.core.io.ClassPathResource;
 
 final class Recorded {
 
@@ -13,8 +14,8 @@ final class Recorded {
     }
 
     static String text(String name) {
-        try (var log = Recorded.class.getResourceAsStream("/proof/" + name)) {
-            return new String(log.readAllBytes(), StandardCharsets.UTF_8);
+        try {
+            return new ClassPathResource("proof/" + name).getContentAsString(StandardCharsets.UTF_8);
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }

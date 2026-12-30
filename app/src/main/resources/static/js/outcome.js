@@ -11,7 +11,6 @@ const progress = part('.toolbar__progress');
 let rebuildTimer;
 
 function renderToolbar({ isRebuilding, isChange, hasSpread }) {
-    part('.toolbar__outcome').hidden = false;
     part('.toolbar__rebuild').hidden = !isRebuilding;
     part('.timeline').hidden = !isChange;
     part('.proof').hidden = isRebuilding;
@@ -48,10 +47,8 @@ function showStages(outcome) {
 }
 
 export function showSaving() {
-    for (const selector of ['.timeline', '.proof', '.proof__group--events', '.spread', '.toolbar__see', '.toolbar__rebuild']) {
-        part(selector).hidden = true;
-    }
-
+    renderToolbar({ isRebuilding: false, isChange: false, hasSpread: false });
+    part('.proof').hidden = true;
     clearSync();
     announce('Saving');
 }

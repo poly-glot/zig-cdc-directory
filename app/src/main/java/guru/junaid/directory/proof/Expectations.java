@@ -1,5 +1,6 @@
 package guru.junaid.directory.proof;
 
+import guru.junaid.directory.catalog.Category;
 import guru.junaid.directory.catalog.Change;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -7,7 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
-import java.util.stream.IntStream;
+import java.util.stream.Gatherers;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -119,13 +120,11 @@ class Expectations {
     private static Map<String, ?> under(String field, Place category) {
         return any(List.of(
                 term(field, category.path()),
-                prefix(field, category.path() + " › ")));
+                prefix(field, category.path() + Category.PATH_SEPARATOR)));
     }
 
     static List<List<Long>> chunks(List<Long> ids) {
-        return IntStream.iterate(0, start -> start < ids.size(), start -> start + TERMS_LIMIT)
-                .mapToObj(start -> ids.subList(start, Math.min(start + TERMS_LIMIT, ids.size())))
-                .toList();
+        return ids.stream().gather(Gatherers.windowFixed(TERMS_LIMIT)).toList();
     }
 
     private static Map<String, ?> id(long id) {

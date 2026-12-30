@@ -16,8 +16,6 @@ public final class Format {
     static final String DASH = "–";
     static final int TEXT_LIMIT = 200;
 
-    static final String PATH_SEPARATOR = " › ";
-
     private static final int[] INDEX_CUTS = {6, 40};
     private static final Pattern WEB_SCHEME = Pattern.compile("^https?://", Pattern.CASE_INSENSITIVE);
 
@@ -61,7 +59,7 @@ public final class Format {
             return null;
         }
 
-        var start = category.path() + PATH_SEPARATOR;
+        var start = category.path() + Category.PATH_SEPARATOR;
 
         return linkPath.startsWith(start) ? linkPath.substring(start.length()) : linkPath;
     }

@@ -1,11 +1,9 @@
 package guru.junaid.directory.proof;
 
-import static org.testcontainers.utility.MountableFile.forClasspathResource;
-
 import guru.junaid.directory.mysql.MySqlFixture;
 import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 import javax.sql.DataSource;
@@ -19,10 +17,7 @@ import org.testcontainers.mysql.MySQLContainer;
 
 final class Stores implements AutoCloseable {
 
-    private final MySQLContainer mysql = new MySQLContainer("mysql:8.4")
-            .withDatabaseName("directory")
-            .withCopyFileToContainer(
-                    forClasspathResource("mysql-test-schema.sql"), "/docker-entrypoint-initdb.d/schema.sql");
+    private final MySQLContainer mysql = MySqlFixture.mySqlServer();
     private final ElasticsearchContainer elasticsearch =
             new ElasticsearchContainer("docker.elastic.co/elasticsearch/elasticsearch:9.5.9")
                     .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
@@ -33,9 +28,13 @@ final class Stores implements AutoCloseable {
 
     Stores start() {
         mysql.start();
-        elasticsearch.start();
+        startSearch();
 
         return this;
+    }
+
+    void startSearch() {
+        elasticsearch.start();
     }
 
     JdbcClient database() {
@@ -50,7 +49,7 @@ final class Stores implements AutoCloseable {
         return new SearchCluster(url());
     }
 
-    void seed() {
+    void seed() throws IOException {
         var database = database();
         MySqlFixture.seed(database);
 
@@ -65,10 +64,16 @@ final class Stores implements AutoCloseable {
         }
     }
 
-    void copyLinksOf(long... categoryIds) {
-        for (var id : categoryIds) {
-            copyLinks(id);
-        }
+    void copyLinksOf(long categoryId) {
+        var rows = database().sql("""
+                        SELECT l.id, l.category_id, l.title, c.path FROM links l
+                        JOIN categories c ON c.id = l.category_id
+                        WHERE l.category_id = ? AND l.status = 'approved'""")
+                .param(categoryId)
+                .query()
+                .listOfRows();
+
+        rows.forEach(this::copyLink);
     }
 
     void write(String index, Object id, Map<String, Object> document) {
@@ -99,18 +104,6 @@ final class Stores implements AutoCloseable {
         put("categories", row.get("id"), row);
     }
 
-    private void copyLinks(long categoryId) {
-        var rows = database().sql("""
-                        SELECT l.id, l.category_id, l.title, c.path FROM links l
-                        JOIN categories c ON c.id = l.category_id
-                        WHERE l.category_id = ? AND l.status = 'approved'""")
-                .param(categoryId)
-                .query()
-                .listOfRows();
-
-        rows.forEach(this::copyLink);
-    }
-
     private void copyLink(Map<String, Object> row) {
         put("links", row.get("id"), Map.of(
                 "category", Map.of("path", row.get("path")),
@@ -128,11 +121,7 @@ final class Stores implements AutoCloseable {
         return "http://" + elasticsearch.getHttpHostAddress();
     }
 
-    private static String mapping(String index) {
-        try (var file = Stores.class.getResourceAsStream("/search/" + index + "-mapping.json")) {
-            return new String(file.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
-        }
+    private static String mapping(String index) throws IOException {
+        return Files.readString(Path.of("../elasticsearch", index + ".json"));
     }
 }
