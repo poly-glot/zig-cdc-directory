@@ -23,6 +23,7 @@ import java.util.stream.Stream;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 @RequestMapping("/admin")
+@Transactional(readOnly = true)
 class AdminController {
 
     private static final Limit MATCHES = Limit.of(25);
@@ -41,7 +43,7 @@ class AdminController {
     private static final Set<String> UNINDEXED_WORDS = Set.of(
             "about", "are", "com", "for", "from", "how", "that", "the", "this", "und",
             "was", "what", "when", "where", "who", "will", "with", "www");
-    private static final Pattern NOT_A_WORD = Pattern.compile("[^\\p{L}\\p{N}]+");
+    private static final Pattern NOT_A_WORD = Pattern.compile("[^\\p{L}\\p{M}\\p{N}_]+");
 
     private final CategoryRepository categories;
     private final LinkRepository links;
@@ -194,7 +196,10 @@ class AdminController {
         var id = category.getId();
         var listed = subtree.countUpTo(Directory.LINKS_LISTED + 1, category, Kept.EVERY_STATUS);
         var page = subtree.page(category, Kept.EVERY_STATUS, listed, requested);
-        var children = categories.findByParentIdOrderByName(id).stream().map(CategoryEntity::toCategory).toList();
+        var children = categories.findByParentIdOrderByName(id).stream()
+                .map(CategoryEntity::toCategory)
+                .sorted(Category.BY_NAME)
+                .toList();
         var pending = links.countByCategoryIdAndStatus(id, LinkStatus.PENDING);
 
         return new Desk(category.toCategory(), categories.crumbs(category.lineageIds()), children,

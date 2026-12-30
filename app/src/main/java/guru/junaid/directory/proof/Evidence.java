@@ -45,13 +45,13 @@ record Evidence(ConnectorLog log, List<ConnectorLog.Echo> transaction, boolean s
             return new Stages(read, null, null);
         }
 
-        var acknowledged = settled ? since(committedAt, transaction.getLast().loggedAt()) : null;
+        var acknowledged = settled && isReadToItsEnd() ? since(committedAt, transaction.getLast().loggedAt()) : null;
 
         return new Stages(read, acknowledged, since(committedAt, searchableAt));
     }
 
     Long documents(ChangeKind kind) {
-        if (!settled || !countsAreItsOwn()) {
+        if (!settled || !log.unreadable().isEmpty() || !countsAreItsOwn()) {
             return null;
         }
 
@@ -71,6 +71,12 @@ record Evidence(ConnectorLog log, List<ConnectorLog.Echo> transaction, boolean s
 
     List<String> lines() {
         return transaction.stream().limit(EVENTS_SHOWN).map(ConnectorLog.Echo::line).toList();
+    }
+
+    private boolean isReadToItsEnd() {
+        var last = transaction.getLast().loggedAt();
+
+        return log.unreadable().stream().noneMatch(loggedAt -> loggedAt.isAfter(last));
     }
 
     private boolean countsAreItsOwn() {

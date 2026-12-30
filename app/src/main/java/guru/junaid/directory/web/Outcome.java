@@ -2,6 +2,7 @@ package guru.junaid.directory.web;
 
 import guru.junaid.directory.catalog.Change;
 import guru.junaid.directory.catalog.ChangeReport;
+import guru.junaid.directory.catalog.SearchCheck;
 import guru.junaid.directory.catalog.Stages;
 import java.time.Duration;
 import java.util.List;
@@ -11,16 +12,17 @@ record Outcome(String sentence, boolean spread, String read, String acknowledged
 
     private static final Duration SEARCH_PATIENCE = Duration.ofSeconds(60);
 
-    static Outcome of(Change change, ChangeReport report, String phrase, Long select,
-                      Duration waited, boolean isRebuilding) {
+    static Outcome of(Change change, ChangeReport report, String phrase, Long select, boolean isRebuilding) {
         var format = new Format();
         var stages = report.stages() == null ? new Stages(null, null, null) : report.stages();
         var events = report.events() == null ? List.<String>of()
                 : report.events().stream().map(EventText::shortened).toList();
 
+        var isTimed = report.search() == SearchCheck.SEEN && stages.searchable() != null;
+
         return new Outcome(
-                stages.searchable() == null && expectsSearch(change)
-                        ? unseen(waited, isRebuilding)
+                expectsSearch(change) && !isTimed
+                        ? untimed(report.search(), isRebuilding)
                         : sentence(change, report.documents(), stages.searchable(), phrase),
                 spreads(change, report.documents()),
                 format.milliseconds(stages.read()),
@@ -39,12 +41,16 @@ record Outcome(String sentence, boolean spread, String read, String acknowledged
         };
     }
 
-    private static String unseen(Duration waited, boolean isRebuilding) {
+    private static String untimed(SearchCheck search, boolean isRebuilding) {
+        if (search == SearchCheck.SEEN) {
+            return "Saved in MySQL. Search shows the change, but it could not be timed.";
+        }
+
         if (isRebuilding) {
             return "Saved in MySQL. The search index is being rebuilt.";
         }
 
-        if (waited.compareTo(SEARCH_PATIENCE) < 0) {
+        if (search != SearchCheck.TIMED_OUT) {
             return "Saved in MySQL. Search could not be checked.";
         }
 

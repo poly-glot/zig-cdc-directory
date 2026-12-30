@@ -4,21 +4,30 @@ import static guru.junaid.directory.mysql.MySqlFixture.ARTS;
 import static guru.junaid.directory.mysql.MySqlFixture.BUSINESS;
 import static guru.junaid.directory.mysql.MySqlFixture.GUITAR;
 import static guru.junaid.directory.mysql.MySqlFixture.MUSIC;
+import static guru.junaid.directory.mysql.MySqlFixture.category;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import guru.junaid.directory.catalog.ChangeKind;
 import guru.junaid.directory.catalog.LinkStatus;
+import guru.junaid.directory.catalog.TextEmbedder;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 
 class CatalogAdminIntegrationTest extends MySqlTest {
 
     @Autowired
     CatalogAdmin admin;
+
+    @Autowired
+    TextEmbedder embedder;
 
     @Test
     void newLinkIsPendingAndStoredWithItsVector() {
@@ -36,7 +45,7 @@ class CatalogAdminIntegrationTest extends MySqlTest {
     @Test
     void editingAnApprovedLinkTouchesItsOneDocument() {
         var change = admin
-                .editLink(11, new LinkDraft(null, "https://11.example", "Bottleneck Primer", "Lessons.", null))
+                .editLink(11, null, new LinkDraft(null, "https://11.example", "Bottleneck Primer", "Lessons.", null))
                 .change();
 
         assertThat(change.rows()).isEqualTo(1);
@@ -91,6 +100,40 @@ class CatalogAdminIntegrationTest extends MySqlTest {
 
         edit(11, BUSINESS, null);
         assertThat(text("SELECT HEX(LEFT(embedding, 1)) FROM links WHERE id = 11")).isEqualTo("08");
+    }
+
+    @Test
+    void theVectorIsMadeAgainWhenOnlyTheDescriptionChanges() {
+        admin.editLink(11, null, new LinkDraft(null, "https://11.example", "Slide Guitar Primer", "Lessons.", null));
+
+        assertThat(text("SELECT HEX(embedding) FROM links WHERE id = 11"))
+                .isEqualTo(vector("Arts › Music › Guitar", "Slide Guitar Primer", "Lessons."));
+    }
+
+    @Test
+    void anEditWithoutADescriptionKeepsTheStoredOneAndItsPlaceInTheVector() {
+        admin.editLink(11, null, new LinkDraft(null, "https://11.example", "Slide Primer", null, null));
+
+        assertThat(text("SELECT description FROM links WHERE id = 11")).isEqualTo("Lessons for beginners.");
+        assertThat(text("SELECT HEX(embedding) FROM links WHERE id = 11"))
+                .isEqualTo(vector("Arts › Music › Guitar", "Slide Primer", "Lessons for beginners."));
+    }
+
+    @Test
+    void anEditOpenedWhereTheLinkNoLongerIsIsRefusedWhateverCategoryItPicks() {
+        edit(11, BUSINESS, null);
+
+        for (var picked : Arrays.asList(null, MUSIC, BUSINESS)) {
+            assertThatThrownBy(() -> admin.editLink(11, GUITAR, new LinkDraft(picked, "u", "Late", "", null)))
+                    .isInstanceOf(Refusal.class)
+                    .hasMessage("Someone else has just moved this link. Open it again.");
+        }
+
+        assertThat(text("SELECT CONCAT(title, ' ', category_id) FROM links WHERE id = 11")).isEqualTo("Slide Guitar Primer 4");
+
+        admin.editLink(11, BUSINESS, new LinkDraft(MUSIC, "u", "In time", "", null));
+
+        assertThat(text("SELECT CONCAT(title, ' ', category_id) FROM links WHERE id = 11")).isEqualTo("In time 2");
     }
 
     @Test
@@ -196,6 +239,29 @@ class CatalogAdminIntegrationTest extends MySqlTest {
     }
 
     @Test
+    void renamingRewritesTheSlugOfThatCategoryAlone() {
+        admin.rename(MUSIC, "Folk & Blues");
+
+        assertThat(rows()).containsExactly(
+                "1 Arts arts Arts",
+                "2 Folk & Blues folk-blues Arts › Folk & Blues",
+                "3 Guitar guitar Arts › Folk & Blues › Guitar",
+                "4 Business business Business");
+    }
+
+    @Test
+    void aNameThatASiblingHasIsRefusedAndTheSubtreeStaysAsItWas() {
+        category(jdbc, 5, ARTS, "Dance", "Arts › Dance", "/1/5/", "Arts", 0, 0);
+        category(jdbc, 6, BUSINESS, "Music", "Business › Music", "/4/6/", "Business", 0, 0);
+        var before = everyCategory();
+
+        assertThatThrownBy(() -> admin.rename(MUSIC, "Dance")).isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> admin.move(MUSIC, BUSINESS)).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(everyCategory()).isEqualTo(before);
+    }
+
+    @Test
     void movingRewritesPathsIdPathsTopAndAncestorCounts() {
         var change = admin.move(MUSIC, BUSINESS);
 
@@ -247,11 +313,23 @@ class CatalogAdminIntegrationTest extends MySqlTest {
         assertThat(number("SELECT subtree_count FROM categories WHERE id = ?", MUSIC)).isZero();
     }
 
+    private String vector(String path, String title, String description) {
+        return HexFormat.of().withUpperCase().formatHex(embedder.document(path, title, description));
+    }
+
+    private List<String> rows() {
+        return jdbc.sql("SELECT CONCAT_WS(' ', id, name, slug, path) FROM categories ORDER BY id").query(String.class).list();
+    }
+
+    private List<Map<String, Object>> everyCategory() {
+        return jdbc.sql("SELECT * FROM categories ORDER BY id").query().listOfRows();
+    }
+
     private LinkChange edit(long link, Long category, LinkStatus status) {
         var title = text("SELECT title FROM links WHERE id = ?", link);
         var description = text("SELECT description FROM links WHERE id = ?", link);
 
-        return admin.editLink(link, new LinkDraft(category, "https://edited.example", title, description, status));
+        return admin.editLink(link, null, new LinkDraft(category, "https://edited.example", title, description, status));
     }
 
     private void assertCounts(long arts, long music, long guitar) {

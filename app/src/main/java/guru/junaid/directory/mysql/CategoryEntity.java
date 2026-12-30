@@ -71,6 +71,10 @@ public class CategoryEntity {
     }
 
     public List<Long> lineageIds() {
+        return idsIn(idPath);
+    }
+
+    static List<Long> idsIn(String idPath) {
         return Arrays.stream(idPath.split("/"))
                 .filter(part -> !part.isEmpty())
                 .map(Long::valueOf)

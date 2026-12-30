@@ -22,6 +22,17 @@ class ConnectorLogTest {
     }
 
     @Test
+    void aLineDockerSplitIsLeftOutAndRemembered() {
+        var log = ConnectorLog.parse("""
+                2026-12-29T14:18:52Z {"op":"c","after":{"id":2026-12-29T14:18:52Z 1}}
+                2026-12-29T14:18:53Z {"op":"c","after":{"id":2}}
+                """);
+
+        assertThat(log.echoes()).singleElement().extracting(ConnectorLog.Echo::rowId).isEqualTo(2L);
+        assertThat(log.unreadable()).containsExactly(Instant.parse("2026-12-29T14:18:52Z"));
+    }
+
+    @Test
     void ignoresLinesWithoutATimestamp() {
         assertThat(ConnectorLog.parse("{\"op\":\"c\"}\n\nnot a line").echoes()).isEmpty();
     }

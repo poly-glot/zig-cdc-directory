@@ -4,7 +4,9 @@ import guru.junaid.directory.catalog.Change;
 import guru.junaid.directory.catalog.ChangeReport;
 import guru.junaid.directory.catalog.ConnectorFigures;
 import guru.junaid.directory.catalog.Proof;
+import guru.junaid.directory.catalog.RebuildState;
 import guru.junaid.directory.catalog.RebuildStatus;
+import guru.junaid.directory.catalog.SearchCheck;
 import guru.junaid.directory.catalog.Stages;
 import guru.junaid.directory.catalog.SyncCheck;
 import java.time.Duration;
@@ -23,7 +25,7 @@ class FakeProof implements Proof {
     void reset() {
         silent = false;
         measured = false;
-        rebuild = new RebuildStatus("idle", 0, null, null, null, null);
+        rebuild = new RebuildStatus(RebuildState.IDLE, true, 0, null, null, null, null);
     }
 
     void silence() {
@@ -35,24 +37,35 @@ class FakeProof implements Proof {
     }
 
     void fail() {
-        rebuild = new RebuildStatus("failed", 1, 2L, null, 3.0, null);
+        rebuild = new RebuildStatus(RebuildState.FAILED, false, 1, 2L, null, 3.0, null);
     }
 
     void finish() {
-        rebuild = new RebuildStatus("done", 2, 2L, 1.0, 323.0, new SyncCheck(2, 2, true));
+        rebuild = new RebuildStatus(RebuildState.DONE, true, 2, 2L, 1.0, 323.0, new SyncCheck(2, 2, true));
     }
 
     @Override
     public ChangeReport observe(Change change) {
         if (silent) {
-            return new ChangeReport(null, null, null, null);
+            return new ChangeReport(null, null, null, SearchCheck.NOT_MEASURED, null);
         }
 
-        var documents = change.rows() == 0 ? 0 : Math.max(change.rows(), 4);
+        if (isNeverInSearch(change)) {
+            return new ChangeReport(null, new Stages(null, null, null), null, SearchCheck.NOT_MEASURED, connector());
+        }
+
+        var documents = change.rows() + 5;
         var stages = new Stages(Duration.ofMillis(1), Duration.ofMillis(61), Duration.ofMillis(90));
 
-        return new ChangeReport(documents, stages, List.of("event line"),
+        return new ChangeReport(documents, stages, List.of("event line"), SearchCheck.SEEN,
                 new ConnectorFigures(3_100_000L, 0.0, 1_000_000L));
+    }
+
+    private static boolean isNeverInSearch(Change change) {
+        return switch (change.kind()) {
+            case LINK_SAVED, LINK_PUBLISHED, LINK_WITHDRAWN, LINK_DELETED, LINKS_APPROVED -> change.rows() == 0;
+            case CATEGORY_ADDED, CATEGORY_DELETED, CATEGORY_MOVED, CATEGORY_RENAMED -> false;
+        };
     }
 
     @Override
@@ -67,7 +80,7 @@ class FakeProof implements Proof {
 
     @Override
     public void startRebuild() {
-        rebuild = new RebuildStatus("running", 1, null, null, null, null);
+        rebuild = new RebuildStatus(RebuildState.RUNNING, false, 1, null, null, null, null);
     }
 
     @Override

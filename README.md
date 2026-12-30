@@ -107,6 +107,15 @@ width, in as many columns as the desk has room for. The control is a `<details>`
 A list ends at 10,000 links (page 400) on both stores, and the page says so. That is how far
 Elasticsearch pages without a cursor.
 
+An address that starts with `http://`, `https://`, `ftp://` or `gopher://`, in any case, is linked as it
+is stored. Every other address gets `https://` in front of it, so a stored `javascript:` or `data:`
+address cannot run. The loaded data has 200 `ftp` and 15 `gopher` links. Its 19 `sherlock://`
+links get the prefix like any other unknown scheme, so they lead nowhere.
+
+When a store cannot answer, the page says which one failed and keeps the switch in the top bar. The
+application does not turn to the other store by itself, because a page from MySQL would then pass for one
+from Elasticsearch. An address with nothing behind it gives a "Page not found" page with the same bar.
+
 ## The figures, and how each is measured
 
 Nothing here is estimated or remembered from a benchmark. A figure that could not be measured is
@@ -130,7 +139,10 @@ committed moment is a dash: the clocks disagree, so it was not measured.
 
 If search does not reach the expected state within 60 s, the read time is kept and the
 acknowledged, searchable and document figures are dashes, because the transaction was still
-arriving. A change that search never shows (a pending link, or approving nothing) is not waited
+arriving. A search that fails is asked again until the 60 s are over. If none was answered, or a rebuild
+began during the wait, the report says that search could not be checked, not that it timed out. If search
+shows the change but the change cannot be timed, the report says that and its searchable time is a dash.
+A change that search never shows (a pending link, or approving nothing) is not waited
 for, and all its figures are dashes.
 
 ### Which events belong to a change
@@ -158,6 +170,10 @@ however small the change. So the application asks for the last 2,000 lines, then
 uses them only if they reach back to more than a second before the committed moment. If they do not,
 it asks for everything since that moment. The log is always read at least twice, 0.2 s apart, and the
 acknowledged time and the document count are shown only if the transaction did not grow in between.
+
+Docker splits a log line at 16,384 bytes and puts a second timestamp inside it. An event that cannot be
+read for that reason is left out. The number of documents is then a dash, and so is the acknowledged
+time if that line came after the last readable event of the change.
 
 ### What "searchable" waits for
 
@@ -198,25 +214,31 @@ deletes the two indices and creates them again, and starts the connector. With n
 `snapshot table=...` lines. The total is the connector's own `COUNT(*)`, taken in the same
 transaction as the rows, so it is exact. Both count every link, pending ones too. The rate is links
 copied over the time since the categories finished. After `snapshot done` the sync
-check runs, and the number of links shown as rebuilt is the number of documents found then.
-While the state is `running` or `failed` the site answers from MySQL, and the strip says which:
+check runs, and the number of links shown as rebuilt is the number of documents found then. A difference
+found by that check is checked again every second for up to 30 s, because the connector may still be
+catching up. Putting the bulk-load settings back and the check are tried three times before the rebuild
+is reported as failed.
+
+While the index is not usable the site answers from MySQL, and the strip says why:
 "Rebuild running", or "The search index is not complete", which covers a rebuild that broke off as
 well as the seconds before the connector has started, because the two look the same from outside.
 
-A rebuild that breaks off is reported as `failed`, with the rows and seconds it had reached. The
-state is not kept in the application, so a restart cannot lose it. At startup the application
+A rebuild that breaks off is reported as `failed`, with the rows and seconds it had reached. It stays
+reported as failed until the next rebuild or an application restart, even once the index is usable again.
+The admin then says both, and stops asking. Whether the index is usable is not kept in the application,
+so a restart cannot lose it. At startup the application
 looks at the connector, the two indices and the connector's saved position, which is written only
 when a snapshot has ended:
 
-| What it finds | State |
-|---|---|
-| connector running, both indices there, position saved | `idle` |
-| connector running, both indices there, no position | `running`, and it follows the snapshot to its end |
-| connector stopped, an index missing, or no answer | `failed` |
+| What it finds | State | Index usable |
+|---|---|---|
+| connector running, both indices there, position saved | `idle` | yes |
+| connector running, both indices there, no position | `running`, and it follows the snapshot to its end | no |
+| connector stopped, an index missing, or no answer | `failed` | no |
 
-While the state is `failed` it looks again every 5 s, so the few seconds before the connector has
-started, or a snapshot that recovers by itself, end without help. While it is `running` or `failed`
-no change is measured.
+While the index is not usable and no rebuild is running, it looks again every 5 s, so the few seconds
+before the connector has started, or a snapshot that recovers by itself, end without help. No change is
+measured while the index is not usable.
 
 If the connector's process dies during a snapshot, Docker starts it again, the connector deletes the
 unfinished documents and copies every row from the start, and the application follows it. After
@@ -224,9 +246,9 @@ unfinished documents and copies every row from the start, and the application fo
 
 Both mapping files create their index with `refresh_interval: -1`, because a refresh during the copy
 only makes more small segments to merge. The application puts the normal setting back and refreshes
-once, before it reports a rebuild as `done` or `idle`. It also does so for the snapshot that
+once, before it treats the index as usable. It also does so for the snapshot that
 `run.sh` starts, for one that was interrupted and copied again, and when it starts over an index
-that was completed while it was down. If Elasticsearch refuses, the state stays `failed` and it tries
+that was completed while it was down. If Elasticsearch refuses, the index stays not usable and it tries
 again. Nothing sets `translog.durability: async`: it gained nothing measurable, and Elasticsearch
 could then lose documents the connector has been told are stored.
 
@@ -393,8 +415,19 @@ ranks every link that holds any of them, once for the count and once for the pag
   parent says "from one transaction".
 - "Edit" and "New link" set the status and the category too. An edit sends the status or the category
   only when it was changed in the form, so it cannot undo an approval made since the form was opened.
-  If the link was moved in the meantime the edit is refused. The link counts of both categories and
-  their ancestors change in the same transaction.
+  It also sends the category the link was in when the form was opened (`openedIn`). If the link is no
+  longer there, the edit is refused, whether or not it picks a new category itself, and the list is read
+  again. So of two editors who both move a link, the second is told. Two edits of the text of a link that
+  stays where it is are both made, and the later one wins. A request without `openedIn` is not checked for
+  this, and one without `description` keeps the stored description.
+- The link counts of both categories and their ancestors change in the same transaction as the link.
+- Every change that moves link counts first locks the categories it touches and all their ancestors, in
+  ascending order of id. A rename or a move also writes every category below it, so it can still deadlock
+  with another change. The change that MySQL rolled back is then made again, up to three times. A lock that
+  is not released within MySQL's wait time is not retried, and the admin asks for another try.
+- A link's vector is made before any row is locked, and made again if the link's text or category path
+  changed meanwhile.
+- Renaming a category changes its slug too.
 - A link that moves out of the selected category leaves the list, and the outcome says where it went.
 - Saving a link makes its vector again only if its title, description or category changed.
 - MySQL result counts stop at 1,000 ("Over 1,000 results").
@@ -415,6 +448,9 @@ ranks every link that holds any of them, once for the count and once for the pag
   same connector, and two renames made together lose their document counts.
 - A row that is changed again before search has shown the first change leaves that first change
   without a searchable time.
+- New and renamed categories get slugs with hyphens, while the loaded data uses underscores.
+- The 30 s that a rebuild waits for the connector to catch up, and its three tries, are choices. They were
+  not measured at full size.
 - Connector figures and events need the echo (`CDC_ES_ECHO=on`). Docker keeps four log files of
   100 MB. A rename of Arts writes about 60 MB. When the first events of a change have been rotated
   away, all its figures are dashes.

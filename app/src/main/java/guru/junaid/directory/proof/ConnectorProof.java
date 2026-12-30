@@ -5,16 +5,19 @@ import guru.junaid.directory.catalog.ChangeReport;
 import guru.junaid.directory.catalog.ConnectorFigures;
 import guru.junaid.directory.catalog.Proof;
 import guru.junaid.directory.catalog.RebuildStatus;
+import guru.junaid.directory.catalog.SearchCheck;
 import guru.junaid.directory.catalog.Stages;
 import guru.junaid.directory.catalog.SyncCheck;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -30,28 +33,43 @@ class ConnectorProof implements Proof {
 
     private record Measured(SyncCheck check, Instant at) {}
 
+    private record Sighting(SearchCheck check, Instant at) {}
+
     private final RowVersions versions;
     private final Expectations expectations;
     private final ConnectorContainer container;
     private final Reconciliation reconciliation;
     private final Telemetry telemetry;
     private final Rebuild rebuild;
+    private final InstantSource clock;
 
     private CompletableFuture<Measured> lastSync;
     private int observing;
 
+    @Autowired
     ConnectorProof(RowVersions versions,
                    Expectations expectations,
                    ConnectorContainer container,
                    Reconciliation reconciliation,
                    Telemetry telemetry,
                    Rebuild rebuild) {
+        this(versions, expectations, container, reconciliation, telemetry, rebuild, InstantSource.system());
+    }
+
+    ConnectorProof(RowVersions versions,
+                   Expectations expectations,
+                   ConnectorContainer container,
+                   Reconciliation reconciliation,
+                   Telemetry telemetry,
+                   Rebuild rebuild,
+                   InstantSource clock) {
         this.versions = versions;
         this.expectations = expectations;
         this.container = container;
         this.reconciliation = reconciliation;
         this.telemetry = telemetry;
         this.rebuild = rebuild;
+        this.clock = clock;
     }
 
     @Override
@@ -96,31 +114,37 @@ class ConnectorProof implements Proof {
     }
 
     private ChangeReport report(Change change) {
-        if (!rebuild.isFinished()) {
-            return unmeasured();
+        var rebuilds = rebuild.begun();
+        if (!rebuild.status().indexUsable()) {
+            return unmeasured(SearchCheck.NOT_MEASURED);
         }
 
         var version = measured(() -> versions.claim(change).orElse(null));
         var expected = version == null ? null : measured(() -> expectations.of(change).orElse(null));
         if (expected == null) {
-            return unmeasured();
+            return unmeasured(SearchCheck.NOT_MEASURED);
         }
 
-        var searchableAt = measured(() -> firstTrue(expected).orElse(null));
+        var sighting = sighting(expected, rebuilds);
+        if (rebuild.begun() != rebuilds) {
+            return unmeasured(SearchCheck.NOT_MEASURED);
+        }
+
         var evidence = measured(() -> evidence(change.committedAt(), version));
         if (evidence == null) {
-            return unmeasured();
+            return unmeasured(sighting.check());
         }
 
         return new ChangeReport(
-                searchableAt == null ? null : evidence.documents(change.kind()),
-                evidence.stages(change.committedAt(), searchableAt),
+                sighting.check() == SearchCheck.SEEN ? evidence.documents(change.kind()) : null,
+                evidence.stages(change.committedAt(), sighting.at()),
                 evidence.lines(),
+                sighting.check(),
                 connector());
     }
 
-    private ChangeReport unmeasured() {
-        return new ChangeReport(null, new Stages(null, null, null), null, connector());
+    private ChangeReport unmeasured(SearchCheck search) {
+        return new ChangeReport(null, new Stages(null, null, null), null, search, connector());
     }
 
     private synchronized void beginObserving() {
@@ -139,36 +163,52 @@ class ConnectorProof implements Proof {
 
         if (lastSync == null || isOutdated(lastSync)) {
             lastSync = CompletableFuture.supplyAsync(
-                    () -> new Measured(measured(reconciliation::check), Instant.now()));
+                    () -> new Measured(measured(reconciliation::check), clock.instant()), Thread::startVirtualThread);
         }
 
         return Optional.of(lastSync);
     }
 
-    private static boolean isOutdated(CompletableFuture<Measured> check) {
-        return check.isDone() && check.resultNow().at().plus(SYNC_KEPT).isBefore(Instant.now());
+    private boolean isOutdated(CompletableFuture<Measured> check) {
+        if (!check.isDone()) {
+            return false;
+        }
+
+        return check.isCompletedExceptionally() || check.resultNow().at().plus(SYNC_KEPT).isBefore(clock.instant());
     }
 
-    private static Optional<Instant> firstTrue(BooleanSupplier expected) {
-        var deadline = Instant.now().plus(SEARCHABLE_LIMIT);
+    private Sighting sighting(BooleanSupplier expected, int rebuilds) {
+        var deadline = clock.instant().plus(SEARCHABLE_LIMIT);
+        var hasAnswered = false;
+        RuntimeException lastFailure = null;
 
-        while (Instant.now().isBefore(deadline)) {
-            if (expected.getAsBoolean()) {
-                return Optional.of(Instant.now());
+        while (clock.instant().isBefore(deadline) && rebuild.begun() == rebuilds) {
+            try {
+                if (expected.getAsBoolean()) {
+                    return new Sighting(SearchCheck.SEEN, clock.instant());
+                }
+                hasAnswered = true;
+            } catch (RuntimeException failure) {
+                lastFailure = failure;
             }
+
             if (!pause(SEARCH_EVERY)) {
-                break;
+                return new Sighting(SearchCheck.NOT_MEASURED, null);
             }
         }
 
-        return Optional.empty();
+        if (lastFailure != null) {
+            LOG.warn("Search did not answer every time it was asked", lastFailure);
+        }
+
+        return new Sighting(hasAnswered ? SearchCheck.TIMED_OUT : SearchCheck.NOT_MEASURED, null);
     }
 
     private Evidence evidence(Instant committedAt, RowVersion version) {
         var latest = Evidence.of(ConnectorLog.parse(container.logs(committedAt)), version);
-        var deadline = Instant.now().plus(ECHO_LIMIT);
+        var deadline = clock.instant().plus(ECHO_LIMIT);
 
-        while (!latest.settled() && Instant.now().isBefore(deadline) && pause(ECHO_EVERY)) {
+        while (!latest.settled() && clock.instant().isBefore(deadline) && pause(ECHO_EVERY)) {
             var next = Evidence.of(ConnectorLog.parse(container.logs(committedAt)), version);
             latest = next.settledAfter(latest);
         }
@@ -190,7 +230,7 @@ class ConnectorProof implements Proof {
         try {
             return measurement.get();
         } catch (RuntimeException failure) {
-            LOG.warn("Not measured: {}", failure.toString());
+            LOG.warn("Not measured", failure);
             return null;
         }
     }

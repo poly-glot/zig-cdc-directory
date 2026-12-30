@@ -21,10 +21,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import guru.junaid.directory.catalog.SearchMode;
 import guru.junaid.directory.mysql.CatalogAdmin;
 import guru.junaid.directory.mysql.MySqlFixture;
+import guru.junaid.directory.web.FakeElasticsearch.Asked;
 import jakarta.servlet.http.Cookie;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
@@ -32,6 +35,8 @@ import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -64,11 +69,15 @@ class WebIntegrationTest {
     FakeProof proof;
 
     @Autowired
+    FakeElasticsearch elasticsearch;
+
+    @Autowired
     PlatformTransactionManager transactions;
 
     @BeforeEach
     void reset() {
         seed(jdbc);
+        elasticsearch.reset();
         proof.reset();
     }
 
@@ -208,6 +217,7 @@ class WebIntegrationTest {
         mvc.perform(get("/category/{id}", ARTS))
                 .andExpect(content().string(containsString("Page 1 of 3")));
         mvc.perform(get("/category/{id}", 999).cookie(MYSQL)).andExpect(status().isNotFound());
+        mvc.perform(get("/category/{id}", FakeElasticsearch.MISSING)).andExpect(status().isNotFound());
     }
 
     @Test
@@ -255,6 +265,18 @@ class WebIntegrationTest {
                     .andReturn().getResponse().getContentAsString(UTF_8);
 
             assertThat(page.indexOf(">Accounting</span>")).isPositive().isLessThan(page.indexOf(">Zoo Keeping</span>"));
+        }
+    }
+
+    @Test
+    void theAdminOrdersSubcategoriesAsTheSiteDoes() throws Exception {
+        subcategory(100, "Music Theory", 1);
+        subcategory(101, "Musicians", 1);
+
+        for (var address : new String[] {"/category/4", "/admin/desk/4"}) {
+            var page = mvc.perform(get(address).cookie(MYSQL)).andReturn().getResponse().getContentAsString(UTF_8);
+
+            assertThat(page).as(address).containsSubsequence("index__name\">Musicians<", "index__name\">Music Theory<");
         }
     }
 
@@ -319,12 +341,27 @@ class WebIntegrationTest {
                 .andExpect(content().string(containsString("1,930 links from the best keyword and closest matches")))
                 .andExpect(content().string(containsString("class=\"facet__toggle\"")))
                 .andExpect(content().string(not(containsString("MySQL has no semantic search"))));
-        mvc.perform(get("/search").param("q", "slide").param("mode", "semantic").param("top", "Arts"))
+        assertThat(elasticsearch.asked()).isEqualTo(new Asked("slide", SearchMode.HYBRID, Optional.empty(), 1));
+
+        mvc.perform(get("/search").param("q", "slide").param("mode", "semantic"))
                 .andExpect(content().string(containsString("value=\"semantic\" aria-pressed=\"true\"")))
-                .andExpect(content().string(containsString("aria-pressed=\"true\">")))
                 .andExpect(content().string(containsString("The 1,930 closest links")));
-        mvc.perform(get("/search").param("q", "slide").param("mode", "keyword"))
+        assertThat(elasticsearch.asked()).isEqualTo(new Asked("slide", SearchMode.SEMANTIC, Optional.empty(), 1));
+
+        mvc.perform(get("/search").param("q", "slide").param("mode", "keyword").param("page", "2"))
                 .andExpect(content().string(containsString("1,930 results")));
+        assertThat(elasticsearch.asked()).isEqualTo(new Asked("slide", SearchMode.KEYWORD, Optional.empty(), 2));
+    }
+
+    @Test
+    void aChosenFacetNarrowsTheSearchAndIsShownAsChosen() throws Exception {
+        var facet = "class=\"facet__toggle\" name=\"top\" value=\"%s\" aria-pressed=\"%s\"";
+
+        mvc.perform(get("/search").param("q", "slide"))
+                .andExpect(content().string(containsString(facet.formatted("Arts", false))));
+        mvc.perform(get("/search").param("q", "slide").param("top", "Arts"))
+                .andExpect(content().string(containsString(facet.formatted("", true))));
+        assertThat(elasticsearch.asked().top()).contains("Arts");
     }
 
     @Test
@@ -470,6 +507,8 @@ class WebIntegrationTest {
                 .andExpect(jsonPath("$.sentence").value("1 link updated in 0.09 s."))
                 .andExpect(jsonPath("$.acknowledged").value("61 ms"))
                 .andExpect(jsonPath("$.events[0]").value("event line"));
+        assertThat(jdbc.sql("SELECT description FROM links WHERE id = 11").query(String.class).single())
+                .isEqualTo("Lessons for beginners.");
         send("/admin/links/11/delete", "{}")
                 .andExpect(jsonPath("$.sentence").value("1 link removed from search in 0.09 s."));
         send("/admin/links/13/delete", "{}")
@@ -490,6 +529,31 @@ class WebIntegrationTest {
         send("/admin/links/11", "{\"url\":\"u\",\"title\":\"t\",\"categoryId\":999}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("That category no longer exists."));
+    }
+
+    @Test
+    void anEditFromAFormOpenedBeforeTheLinkMovedIsRefused() throws Exception {
+        var form = "{\"url\":\"u\",\"title\":\"%s\",\"openedIn\":\"3\"%s}";
+
+        mvc.perform(get("/admin/desk/{id}", ARTS))
+                .andExpect(content().string(containsString("data-path=\"Arts › Music › Guitar\" data-filed-in=\"3\"")));
+        send("/admin/links/11", form.formatted("First", ",\"categoryId\":4")).andExpect(status().isOk());
+
+        for (var category : new String[] {"", ",\"categoryId\":2"}) {
+            send("/admin/links/11", form.formatted("Second", category))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("Someone else has just moved this link. Open it again."));
+        }
+
+        assertThat(jdbc.sql("SELECT CONCAT(title, ' ', category_id) FROM links WHERE id = 11").query(String.class).single())
+                .isEqualTo("First 4");
+    }
+
+    @Test
+    void anEditWithAnEmptyDescriptionClearsIt() throws Exception {
+        send("/admin/links/11", "{\"url\":\"u\",\"title\":\"t\",\"description\":\"\"}").andExpect(status().isOk());
+
+        assertThat(jdbc.sql("SELECT description FROM links WHERE id = 11").query(String.class).single()).isEmpty();
     }
 
     @Test
@@ -566,14 +630,16 @@ class WebIntegrationTest {
         send("/admin/categories/3/approve", "{}")
                 .andExpect(jsonPath("$.sentence").value("2 links approved in 0.09 s, in one transaction."));
         send("/admin/categories/2/rename", "{\"name\":\"Sound\"}")
-                .andExpect(jsonPath("$.sentence").value("4 links renamed in 0.09 s, from one transaction."))
+                .andExpect(jsonPath("$.sentence").value("9 links renamed in 0.09 s, from one transaction."))
                 .andExpect(jsonPath("$.spread").value(true));
+        send("/admin/categories/3/rename", "{\"name\":\"Lute\"}")
+                .andExpect(jsonPath("$.sentence").value("9 links renamed in 0.09 s, from one row change."));
         send("/admin/categories/3/move", "{\"parentId\":4}")
-                .andExpect(jsonPath("$.sentence").value("4 links moved in 0.09 s, from one transaction."));
+                .andExpect(jsonPath("$.sentence").value("9 links moved in 0.09 s, from one transaction."));
         send("/admin/categories/4/children", "{\"name\":\"Finance\"}")
                 .andExpect(jsonPath("$.sentence").value("1 category added in 0.09 s."));
         send("/admin/categories/3/delete", "{}")
-                .andExpect(jsonPath("$.sentence").value("4 links removed from search in 0.09 s, from one transaction."))
+                .andExpect(jsonPath("$.sentence").value("9 links removed from search in 0.09 s, from one transaction."))
                 .andExpect(jsonPath("$.select").value(4));
     }
 
@@ -612,7 +678,7 @@ class WebIntegrationTest {
     }
 
     @Test
-    void aDeadlockBetweenAdminChangesIsAPlainMessage() throws Exception {
+    void aChangeThatCrossesAnotherChangeIsStillMade() throws Exception {
         var written = new CountDownLatch(1);
         var requestIsWaiting = new CountDownLatch(1);
 
@@ -636,9 +702,7 @@ class WebIntegrationTest {
             requestIsWaiting.countDown();
             other.get(10, SECONDS);
 
-            request.get(10, SECONDS)
-                    .andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.message").value("Someone else changed this at the same time. Try again."));
+            request.get(10, SECONDS).andExpect(status().isOk());
         }
     }
 
@@ -664,6 +728,17 @@ class WebIntegrationTest {
                 .andExpect(content().string(containsString("Slide Guitar Primer")));
         mvc.perform(get("/admin/parents").param("q", "Business" + padding + "zzz").param("moving", "3"))
                 .andExpect(content().string(containsString("value=\"4\"")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"हिन्दी समाचार", "snake_case guide", "المحضّر", "المحمّدية"})
+    void aTitleTypedInFullIsFoundOnTheDeskAndOnMySqlSearch(String title) throws Exception {
+        jdbc.sql("INSERT INTO links (category_id, url, title, status) VALUES (3, 'u', ?, 'approved')").param(title).update();
+
+        mvc.perform(get("/admin/find/links").param("q", title))
+                .andExpect(content().string(containsString(title + "</a>")));
+        mvc.perform(get("/search").param("q", title).cookie(MYSQL))
+                .andExpect(content().string(containsString(title + "</a>")));
     }
 
     @Test

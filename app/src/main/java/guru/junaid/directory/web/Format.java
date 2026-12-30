@@ -17,6 +17,7 @@ public final class Format {
     static final int TEXT_LIMIT = 200;
 
     private static final int[] INDEX_CUTS = {6, 40};
+    private static final Pattern LINKED_SCHEME = Pattern.compile("^(https?|ftp|gopher)://", Pattern.CASE_INSENSITIVE);
     private static final Pattern WEB_SCHEME = Pattern.compile("^https?://", Pattern.CASE_INSENSITIVE);
 
     static String capped(String text) {
@@ -83,7 +84,7 @@ public final class Format {
     }
 
     public String href(String url) {
-        return WEB_SCHEME.matcher(url).find() ? url : "https://" + url;
+        return LINKED_SCHEME.matcher(url).find() ? url : "https://" + url;
     }
 
     public String address(String url) {

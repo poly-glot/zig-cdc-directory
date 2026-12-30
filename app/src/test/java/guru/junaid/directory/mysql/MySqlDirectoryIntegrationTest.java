@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 import guru.junaid.directory.catalog.Category;
 import guru.junaid.directory.catalog.Crumb;
 import guru.junaid.directory.catalog.SearchMode;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -32,6 +33,28 @@ class MySqlDirectoryIntegrationTest extends MySqlTest {
         assertThat(found.total()).isEqualTo(2);
         assertThat(found.pages()).isEqualTo(1);
         assertThat(found.facets()).isEmpty();
+    }
+
+    @Test
+    void keywordSearchPutsTheLinkThatSaysTheWordMostOftenFirstAndGoesOnFromThere() {
+        for (var times = 1; times <= 13; times++) {
+            link(jdbc, 100 + times, GUITAR, "Theremin ".repeat(times), "", "approved");
+        }
+
+        assertThat(thereminIds(1)).containsExactly(113L, 112L, 111L, 110L, 109L, 108L, 107L, 106L, 105L, 104L);
+        assertThat(thereminIds(2)).containsExactly(103L, 102L, 101L);
+    }
+
+    @Test
+    void keywordSearchCountsAndPagesNoFurtherThanAThousandLinks() {
+        fillGuitar(jdbc);
+
+        var last = directory.search("filler", SearchMode.KEYWORD, Optional.empty(), Integer.MAX_VALUE);
+
+        assertThat(last.total()).isEqualTo(1001);
+        assertThat(last.pages()).isEqualTo(100);
+        assertThat(last.page()).isEqualTo(100);
+        assertThat(last.hits()).hasSize(10);
     }
 
     @Test
@@ -100,5 +123,11 @@ class MySqlDirectoryIntegrationTest extends MySqlTest {
                 .containsExactly("Music");
         assertThat(directory.category(999, 1)).isEmpty();
         assertThat(directory.topCategories()).extracting(Category::name).containsExactly("Arts", "Business");
+    }
+
+    private List<Long> thereminIds(int page) {
+        return directory.search("theremin", SearchMode.KEYWORD, Optional.empty(), page).hits().stream()
+                .map(hit -> hit.link().id())
+                .toList();
     }
 }

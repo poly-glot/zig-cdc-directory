@@ -23,7 +23,7 @@
         </div>
     </section>
     <footer class="strip strip--store">
-        <p class="strip__answer" aria-live="polite" th:text="|${storeName} answered in ${took}|"></p>
+        <p class="strip__answer" aria-live="polite" th:text="${took == null ? 'No answer to show' : storeName + ' answered in ' + took}"></p>
         <p class="strip__fact" data-sync th:attr="data-other=${otherStoreName}" th:text="|Sync with ${otherStoreName}: –|"></p>
         <p class="strip__fact" data-connector>Connector –</p>
         <p class="strip__fact" th:if="${notice != null}" th:text="${notice}"></p>

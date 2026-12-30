@@ -116,6 +116,54 @@ class ChangeTrackingIntegrationTest {
     }
 
     @Test
+    void anAddedCategoryIsSearchableOnlyOnceItHasArrived() {
+        STORES.delete("categories", MUSIC);
+        var isSearchable = expectation(ChangeKind.CATEGORY_ADDED);
+
+        assertThat(isSearchable.getAsBoolean()).isFalse();
+
+        STORES.copy(MUSIC);
+        assertThat(isSearchable.getAsBoolean()).isTrue();
+    }
+
+    @Test
+    void aDeletedCategoryIsGoneOnlyWhenItsLinksAreGoneToo() {
+        var isGone = expectation(changeOf(ChangeKind.CATEGORY_DELETED, GUITAR));
+
+        assertThat(isGone.getAsBoolean()).isFalse();
+
+        STORES.delete("categories", GUITAR);
+        assertThat(isGone.getAsBoolean()).isFalse();
+
+        STORES.delete("links", 11);
+        STORES.delete("links", 12);
+        assertThat(isGone.getAsBoolean()).isTrue();
+    }
+
+    @Test
+    void approvedLinksAreSearchableOnlyWhenAllOfThemAre() {
+        database.sql("UPDATE links SET status = 'approved' WHERE category_id = ? AND status = 'pending'")
+                .param(GUITAR)
+                .update();
+        var isSearchable = expectation(changeOf(ChangeKind.LINKS_APPROVED, GUITAR));
+
+        assertThat(isSearchable.getAsBoolean()).isFalse();
+
+        STORES.copyLinksOf(GUITAR);
+        assertThat(isSearchable.getAsBoolean()).isTrue();
+    }
+
+    @Test
+    void approvedLinksAreClaimedByTheirCategory() {
+        var approved = versions.claim(changeOf(ChangeKind.LINKS_APPROVED, GUITAR));
+
+        assertThat(approved).hasValueSatisfying(version -> {
+            assertThat(version.column()).isEqualTo("category_id");
+            assertThat(version.value()).isEqualTo(GUITAR);
+        });
+    }
+
+    @Test
     void severalLinksAreSearchableOrGoneOnlyWhenAllOfThemAre() {
         database.sql("UPDATE links SET title = CONCAT(title, ', revised') WHERE id IN (11, 12)").update();
         var isSearchable = expectation(change(ChangeKind.LINK_SAVED, 11L, 12L));
@@ -245,8 +293,16 @@ class ChangeTrackingIntegrationTest {
     }
 
     private static Change change(ChangeKind kind, Long... links) {
+        return change(kind, MUSIC, List.of(links));
+    }
+
+    private static Change changeOf(ChangeKind kind, long categoryId) {
+        return change(kind, categoryId, List.of());
+    }
+
+    private static Change change(ChangeKind kind, long categoryId, List<Long> links) {
         var now = database.sql("SELECT UNIX_TIMESTAMP(NOW(6))").query(BigDecimal.class).single();
 
-        return new Change(kind, RowVersions.instant(now), MUSIC, List.of(links), 1);
+        return new Change(kind, RowVersions.instant(now), categoryId, links, 1);
     }
 }

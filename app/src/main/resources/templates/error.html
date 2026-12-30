@@ -1,0 +1,28 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Error · Directory', ~{::.head}, ~{::.body})}">
+<head>
+    <th:block class="head">
+        <link rel="stylesheet" th:href="@{/css/browse.css}">
+    </th:block>
+</head>
+<body>
+    <th:block class="body">
+        <header th:replace="~{site :: bar('')}"></header>
+        <main class="main">
+            <th:block th:if="${hasStoreFailed}">
+                <h1 class="headline__word" th:text="|${storeName} could not answer|"></h1>
+                <p class="listed" th:text="|Try again, or switch to ${otherStoreName} at the top of this page.|"></p>
+            </th:block>
+            <th:block th:if="${isMissing}">
+                <h1 class="headline__word">Page not found</h1>
+                <p class="listed">Nothing in the directory has this address.</p>
+            </th:block>
+            <th:block th:unless="${hasStoreFailed or isMissing}">
+                <h1 class="headline__word">This page could not be shown</h1>
+                <p class="listed">Check the address, or try again.</p>
+            </th:block>
+        </main>
+        <th:block th:replace="~{site :: footer}"/>
+    </th:block>
+</body>
+</html>

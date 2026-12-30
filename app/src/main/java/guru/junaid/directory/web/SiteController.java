@@ -1,5 +1,6 @@
 package guru.junaid.directory.web;
 
+import static guru.junaid.directory.web.Answering.answered;
 import static guru.junaid.directory.web.Answering.timed;
 
 import guru.junaid.directory.catalog.Category;
@@ -52,7 +53,7 @@ class SiteController {
 
         model.addAttribute("view", view);
         model.addAttribute("groups", LinkGroup.of(view.category(), view.links()));
-        describe(model, choice, found.took(), directory.topCategories());
+        describe(model, choice, found.took(), answered(directory, Directory::topCategories));
 
         return "category";
     }
@@ -81,7 +82,7 @@ class SiteController {
         model.addAttribute("top", facet.orElse(null));
         model.addAttribute("found", found.value());
         model.addAttribute("total", totalLabel(directory.store(), chosen, found.value().total()));
-        describe(model, choice, found.took(), directory.topCategories());
+        describe(model, choice, found.took(), answered(directory, Directory::topCategories));
 
         return "search";
     }
@@ -122,17 +123,11 @@ class SiteController {
     }
 
     private static void describe(Model model, Answering.Choice choice, String took, List<Category> tops) {
-        var directory = choice.directory();
         var totalLinks = tops.stream().mapToLong(Category::subtreeCount).sum();
-        var isMySql = directory.store() == Store.MYSQL;
 
-        model.addAttribute("format", new Format());
-        model.addAttribute("store", isMySql ? "mysql" : "elasticsearch");
-        model.addAttribute("storeName", isMySql ? "MySQL" : "Elasticsearch");
-        model.addAttribute("otherStoreName", isMySql ? "Elasticsearch" : "MySQL");
+        model.addAllAttributes(Answering.shell(choice.directory().store(), totalLinks));
         model.addAttribute("took", took);
         model.addAttribute("notice", choice.notice());
-        model.addAttribute("searchBox", new Format().searchBox(totalLinks));
     }
 
     record Tile(Category category, List<Category> examples) {

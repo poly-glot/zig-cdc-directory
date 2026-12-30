@@ -15,8 +15,6 @@ class ProofController {
 
     @GetMapping("/proof")
     ProofView proof() {
-        var isTrustworthy = !RebuildView.isUnfinished(proof.rebuild().state());
-
-        return ProofView.of(isTrustworthy ? proof.sync() : null, proof.connector());
+        return ProofView.of(proof.rebuild().indexUsable() ? proof.sync() : null, proof.connector());
     }
 }

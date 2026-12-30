@@ -2,9 +2,11 @@ package guru.junaid.directory.proof;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.concurrent.atomic.AtomicReference;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -18,10 +20,20 @@ class Telemetry {
     private record Lag(double seconds, Instant at) {}
 
     private final AtomicReference<Lag> lag = new AtomicReference<>();
+    private final InstantSource clock;
+
+    @Autowired
+    Telemetry() {
+        this(InstantSource.system());
+    }
+
+    Telemetry(InstantSource clock) {
+        this.clock = clock;
+    }
 
     @PostMapping("/v1/metrics")
     Map<String, Object> metrics(@RequestBody JsonNode payload) {
-        lagOf(payload).ifPresent(seconds -> lag.set(new Lag(seconds, Instant.now())));
+        lagOf(payload).ifPresent(seconds -> lag.set(new Lag(seconds, clock.instant())));
 
         return Map.of();
     }
@@ -33,7 +45,7 @@ class Telemetry {
 
     Double behindSeconds() {
         var latest = lag.get();
-        if (latest == null || Duration.between(latest.at(), Instant.now()).compareTo(FRESH) > 0) {
+        if (latest == null || Duration.between(latest.at(), clock.instant()).compareTo(FRESH) > 0) {
             return null;
         }
 

@@ -17,13 +17,20 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.function.Function;
+import java.util.stream.Stream;
+import org.hibernate.exception.LockTimeoutException;
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Retryable(includes = CannotAcquireLockException.class, excludes = LockTimeoutException.class,
+        maxRetries = 3, delay = 50, jitter = 25)
 @Transactional
 public class CatalogAdmin {
+
+    private record Passage(String path, String title, String description) {}
 
     private record Selection(List<LinkEntity> links, Map<Long, CategoryEntity> categories) {}
 
@@ -38,23 +45,35 @@ public class CatalogAdmin {
     }
 
     public LinkChange addLink(LinkDraft draft) {
-        var category = locked(draft.categoryId());
+        var categoryId = draft.categoryId();
+        var vectors = vectors(Stream.of(passage(pathOf(categoryId), draft)));
+        var category = lockedWithAncestors(categoryId);
 
-        return save(LinkEntity.pendingIn(category.getId()), category, category, draft);
+        return save(LinkEntity.pendingIn(categoryId), category, category, draft, vectors);
     }
 
-    public LinkChange editLink(long linkId, LinkDraft draft) {
-        var fromId = categoryIdOf(linkId);
+    public LinkChange editLink(long linkId, Long openedIn, LinkDraft draft) {
+        var filed = links.findFiledById(linkId).orElseThrow(CatalogAdmin::noSuchLink);
+        var fromId = filed.getCategoryId();
+
+        if (openedIn != null && openedIn != fromId) {
+            throw linkIsElsewhere();
+        }
+
         var toId = draft.categoryId() == null ? fromId : draft.categoryId();
-        var first = locked(Math.min(fromId, toId));
-        var second = fromId == toId ? first : locked(Math.max(fromId, toId));
+
+        var before = new Passage(pathOf(fromId), filed.getTitle(), filed.getDescription());
+        var after = passage(pathOf(toId), draft.withDescriptionOr(filed.getDescription()));
+        var vectors = vectors(Stream.of(after).filter(passage -> !passage.equals(before)));
+
+        var locked = lockedWithAncestors(List.of(fromId, toId));
         var link = lockedLink(linkId, fromId);
 
-        return fromId < toId ? save(link, first, second, draft) : save(link, second, first, draft);
+        return save(link, locked.get(fromId), locked.get(toId), draft.withDescriptionOr(link.getDescription()), vectors);
     }
 
     public Change deleteLink(long linkId) {
-        var category = locked(categoryIdOf(linkId));
+        var category = lockedWithAncestors(categoryIdOf(linkId));
         var link = lockedLink(linkId, category.getId());
         var removed = link.isApproved() ? 1 : 0;
 
@@ -80,6 +99,11 @@ public class CatalogAdmin {
     }
 
     public LinksChange moveLinks(Collection<Long> linkIds, long categoryId) {
+        var path = pathOf(categoryId);
+        var vectors = vectors(links.findFiledByIdIn(linkIds).stream()
+                .filter(link -> link.getCategoryId() != categoryId)
+                .map(link -> new Passage(path, link.getTitle(), link.getDescription())));
+
         var selection = lockedSelection(linkIds, List.of(categoryId));
         var category = selection.categories().get(categoryId);
         var moved = selection.links().stream().filter(link -> link.getCategoryId() != categoryId).toList();
@@ -87,7 +111,7 @@ public class CatalogAdmin {
         var counts = counts(searched, selection.categories(), -1);
 
         counts.put(category, searched.size());
-        moved.forEach(link -> refile(link, category));
+        moved.forEach(link -> refile(link, category, vectors));
         addToCounts(counts);
 
         return linksChange(ChangeKind.LINK_SAVED, categoryId, searched, moved.size(), category.getPath());
@@ -105,7 +129,7 @@ public class CatalogAdmin {
     }
 
     public Change approvePending(long categoryId) {
-        var category = locked(categoryId);
+        var category = lockedWithAncestors(categoryId);
         var approved = links.approvePending(categoryId);
 
         addToCounts(Map.of(category, approved));
@@ -120,14 +144,15 @@ public class CatalogAdmin {
         var newPath = oldPath.substring(0, oldPath.length() - category.getName().length()) + name;
         var top = isTop ? name : category.getTop();
 
-        categories.renameSubtree(categoryId, category.getIdPath(), name, oldPath, newPath, top);
+        categories.renameSubtree(categoryId, category.getIdPath(), name, slug(name), oldPath, newPath, top);
 
         return change(ChangeKind.CATEGORY_RENAMED, categoryId, List.of(), category.getSubtreeCount());
     }
 
     public Change move(long categoryId, long parentId) {
-        var category = locked(categoryId);
-        var parent = locked(parentId);
+        var locked = lockedWithAncestors(List.of(categoryId, parentId));
+        var category = locked.get(categoryId);
+        var parent = locked.get(parentId);
 
         if (parent.getIdPath().startsWith(category.getIdPath())) {
             throw new Refusal("A category cannot move under itself or one of its subcategories.");
@@ -157,9 +182,9 @@ public class CatalogAdmin {
     }
 
     public Change deleteCategory(long categoryId) {
-        var category = locked(categoryId);
+        var category = lockedWithAncestors(categoryId);
 
-        if (categories.existsByParentId(categoryId)) {
+        if (categories.findFirstByParentId(categoryId).isPresent()) {
             throw new Refusal("This category has subcategories. Move or delete them first.");
         }
 
@@ -172,12 +197,14 @@ public class CatalogAdmin {
         return change(ChangeKind.CATEGORY_DELETED, categoryId, List.of(), removed);
     }
 
-    private LinkChange save(LinkEntity link, CategoryEntity from, CategoryEntity to, LinkDraft draft) {
+    private LinkChange save(LinkEntity link, CategoryEntity from, CategoryEntity to, LinkDraft draft,
+                            Map<Passage, byte[]> vectors) {
         var wasApproved = link.isApproved();
         var isMoved = !from.getId().equals(to.getId());
+        var passage = passage(to.getPath(), draft);
 
-        if (isMoved || !link.isDescribedBy(draft)) {
-            link.embed(embedder.document(to.getPath(), draft.title(), draft.description()));
+        if (!passage.equals(passage(from.getPath(), link))) {
+            link.embed(vectors.computeIfAbsent(passage, this::vector));
         }
 
         link.write(draft);
@@ -206,11 +233,28 @@ public class CatalogAdmin {
         return isApproved ? ChangeKind.LINK_PUBLISHED : ChangeKind.LINK_WITHDRAWN;
     }
 
-    private void refile(LinkEntity link, CategoryEntity category) {
-        var text = link.toLink();
-
-        link.embed(embedder.document(category.getPath(), text.title(), text.description()));
+    private void refile(LinkEntity link, CategoryEntity category, Map<Passage, byte[]> vectors) {
+        link.embed(vectors.computeIfAbsent(passage(category.getPath(), link), this::vector));
         link.fileUnder(category.getId());
+    }
+
+    private Map<Passage, byte[]> vectors(Stream<Passage> passages) {
+        var vectors = new HashMap<Passage, byte[]>();
+        passages.forEach(passage -> vectors.computeIfAbsent(passage, this::vector));
+
+        return vectors;
+    }
+
+    private byte[] vector(Passage passage) {
+        return embedder.document(passage.path(), passage.title(), passage.description());
+    }
+
+    private static Passage passage(String path, LinkDraft draft) {
+        return new Passage(path, draft.title(), draft.description());
+    }
+
+    private static Passage passage(String path, LinkEntity link) {
+        return new Passage(path, link.getTitle(), link.getDescription());
     }
 
     private static List<LinkEntity> approved(List<LinkEntity> links) {
@@ -264,18 +308,43 @@ public class CatalogAdmin {
     }
 
     private CategoryEntity locked(long id) {
-        return categories.lockById(id).orElseThrow(() -> new Refusal("That category no longer exists."));
+        return categories.lockById(id).orElseThrow(CatalogAdmin::noSuchCategory);
+    }
+
+    private CategoryEntity lockedWithAncestors(long id) {
+        return lockedWithAncestors(List.of(id)).get(id);
+    }
+
+    private Map<Long, CategoryEntity> lockedWithAncestors(Collection<Long> ids) {
+        var ascending = new TreeSet<>(ids);
+        categories.idPathsOf(ids).forEach(idPath -> ascending.addAll(CategoryEntity.idsIn(idPath)));
+
+        var locked = new HashMap<Long, CategoryEntity>();
+
+        for (var id : ascending) {
+            categories.lockById(id).ifPresent(category -> locked.put(id, category));
+        }
+
+        if (!locked.keySet().containsAll(ids)) {
+            throw noSuchCategory();
+        }
+
+        return locked;
+    }
+
+    private String pathOf(long id) {
+        return categories.pathOf(id).orElseThrow(CatalogAdmin::noSuchCategory);
     }
 
     private long categoryIdOf(long linkId) {
-        return links.categoryIdOf(linkId).orElseThrow(CatalogAdmin::noSuchLink);
+        return links.findFiledById(linkId).orElseThrow(CatalogAdmin::noSuchLink).getCategoryId();
     }
 
     private LinkEntity lockedLink(long id, long categoryId) {
         var link = links.lockById(id).orElseThrow(CatalogAdmin::noSuchLink);
 
         if (link.getCategoryId() != categoryId) {
-            throw new Refusal("Someone else has just moved this link. Open it again.");
+            throw linkIsElsewhere();
         }
 
         return link;
@@ -283,7 +352,7 @@ public class CatalogAdmin {
 
     private Selection lockedSelection(Collection<Long> linkIds, List<Long> targetIds) {
         var places = new TreeMap<Long, Long>();
-        links.placesOf(linkIds).forEach(place -> places.put(place.getId(), place.getCategoryId()));
+        links.findFiledByIdIn(linkIds).forEach(place -> places.put(place.getId(), place.getCategoryId()));
 
         if (!places.keySet().containsAll(linkIds)) {
             throw selectionIsOutdated();
@@ -292,7 +361,7 @@ public class CatalogAdmin {
         var categoryIds = new TreeSet<>(places.values());
         categoryIds.addAll(targetIds);
 
-        var lockedCategories = categoryIds.stream().collect(toMap(Function.identity(), this::locked));
+        var lockedCategories = lockedWithAncestors(categoryIds);
         var lockedLinks = places.entrySet().stream()
                 .map(place -> lockedIn(place.getValue(), place.getKey()))
                 .toList();
@@ -306,8 +375,16 @@ public class CatalogAdmin {
                 .orElseThrow(CatalogAdmin::selectionIsOutdated);
     }
 
+    private static Refusal linkIsElsewhere() {
+        return new Refusal("Someone else has just moved this link. Open it again.");
+    }
+
     private static Refusal selectionIsOutdated() {
         return new Refusal("Someone else has just moved or deleted one of these links. Open the list again.");
+    }
+
+    private static Refusal noSuchCategory() {
+        return new Refusal("That category no longer exists.");
     }
 
     private static Refusal noSuchLink() {

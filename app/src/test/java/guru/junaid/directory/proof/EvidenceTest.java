@@ -6,6 +6,7 @@ import guru.junaid.directory.catalog.ChangeKind;
 import guru.junaid.directory.catalog.Stages;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
@@ -152,6 +153,44 @@ class EvidenceTest {
                 .collect(Collectors.joining("\n"));
 
         assertThat(loneRename(replayed).documents(ChangeKind.CATEGORY_RENAMED)).isNull();
+    }
+
+    @Test
+    void aLineThatCannotBeReadLeavesTheTimesButNoCount() {
+        var stages = rename.stages(RENAMED, RENAMED.plusMillis(500));
+        var evidence = settled(ConnectorLog.parse(unreadableAt("2026-12-29T14:18:53.5Z")), RENAME);
+
+        assertThat(evidence.stages(RENAMED, RENAMED.plusMillis(500))).isEqualTo(stages);
+        assertThat(evidence.documents(ChangeKind.CATEGORY_RENAMED)).isNull();
+    }
+
+    @Test
+    void aLineThatCannotBeReadAtTheEndLeavesNoAcknowledgedTime() {
+        var evidence = settled(ConnectorLog.parse(unreadableAt("2026-12-29T14:18:53.8Z")), RENAME);
+
+        assertThat(evidence.stages(RENAMED, RENAMED.plusMillis(500)))
+                .isEqualTo(new Stages(Duration.ofMillis(23), null, Duration.ofMillis(500)));
+    }
+
+    @Test
+    void atMostFiftyEventsAreShown() {
+        var event = Recorded.text("connector.log").lines()
+                .filter(line -> line.startsWith("2026-12-29T14:18:52"))
+                .findFirst()
+                .orElseThrow();
+        var log = ConnectorLog.parse(String.join("\n", Collections.nCopies(51, event)));
+        var save = RowVersion.written("links", "id", 900_000_002L, Instant.parse("2026-12-29T14:18:52.309577Z"));
+
+        assertThat(settled(log, save).transaction()).hasSize(51);
+        assertThat(settled(log, save).lines()).hasSize(50);
+    }
+
+    private static String unreadableAt(String moment) {
+        var lines = Recorded.text("connector.log").lines()
+                .filter(line -> line.startsWith("2026-12-29T14:18:53"))
+                .collect(Collectors.joining("\n"));
+
+        return lines + "\n" + moment + " {\"op\":\"u\",\"after\":{\"id\":" + moment + " 1}}";
     }
 
     private static Evidence loneRename(String more) {

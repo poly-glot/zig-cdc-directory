@@ -12,16 +12,16 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface LinkRepository extends JpaRepository<LinkEntity, Long> {
 
-    interface Place {
+    interface Filed {
         Long getId();
-        Long getCategoryId();
+        long getCategoryId();
+        String getTitle();
+        String getDescription();
     }
 
-    @Query("select l.categoryId from LinkEntity l where l.id = :id")
-    Optional<Long> categoryIdOf(long id);
+    Optional<Filed> findFiledById(long id);
 
-    @Query("select l.id as id, l.categoryId as categoryId from LinkEntity l where l.id in :ids")
-    List<Place> placesOf(Collection<Long> ids);
+    List<Filed> findFiledByIdIn(Collection<Long> ids);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from LinkEntity l where l.id = :id")

@@ -1,6 +1,6 @@
 3		Arts	arts	Arts	/3/	Arts	0	75
 5		Computers	computers	Computers	/5/	Computers	0	40
-6		Games	games	Games	/6/	Games	0	25
+6		Games	games	Games	/6/	Games	0	31
 8		Home	home	Home	/8/	Home	0	78
 9		News	news	News	/9/	News	0	40
 10		Recreation	recreation	Recreation	/10/	Recreation	0	40
@@ -47,3 +47,9 @@
 89915	31240	Events	events	Sports › Running › Road Running › Marathon › Events	/16/456/5987/31240/89915/	Sports	0	34
 171131	87663	Sahaja Yoga	sahaja_yoga	Society › Religion and Spirituality › Yoga › Paths › Karma › Sahaja Yoga	/15/392/5425/29929/87663/171131/	Society	40	40
 174215	89915	Europe	europe	Sports › Running › Road Running › Marathon › Events › Europe	/16/456/5987/31240/89915/174215/	Sports	34	34
+900001	6	Zebra	zebra	Games › Zebra	/6/900001/	Games	1	1
+900002	6	apple	apple	Games › apple	/6/900002/	Games	1	1
+900003	6	Élan	élan	Games › Élan	/6/900003/	Games	1	1
+900004	6	Music	music	Games › Music	/6/900004/	Games	1	2
+900005	900004	Zither	zither	Games › Music › Zither	/6/900004/900005/	Games	1	1
+900006	6	Music Theory	music_theory	Games › Music Theory	/6/900006/	Games	1	1

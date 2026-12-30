@@ -61,6 +61,7 @@ export const ACTIONS = {
         lookup: LINK_LOOKUP,
         url: linkUrl(),
         prefill: ({ link }) => link,
+        adds: ({ link }) => ({ openedIn: link.filedIn }),
     },
     deleteLink: {
         title: 'Delete link',

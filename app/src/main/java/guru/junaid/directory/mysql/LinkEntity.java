@@ -9,7 +9,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.util.Objects;
 
 @Entity
 @Table(name = "links")
@@ -44,10 +43,6 @@ public class LinkEntity {
         return link;
     }
 
-    boolean isDescribedBy(LinkDraft draft) {
-        return Objects.equals(title, draft.title()) && Objects.equals(description, draft.description());
-    }
-
     void write(LinkDraft draft) {
         url = draft.url();
         title = draft.title();
@@ -77,6 +72,14 @@ public class LinkEntity {
 
     public Long getId() {
         return id;
+    }
+
+    String getTitle() {
+        return title;
+    }
+
+    String getDescription() {
+        return description;
     }
 
     LinkStatus getStatus() {

@@ -3,7 +3,9 @@ package guru.junaid.directory.mysql;
 import static org.testcontainers.utility.MountableFile.forHostPath;
 
 import guru.junaid.directory.catalog.TextEmbedder;
+import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.Objects;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -33,6 +35,8 @@ public class MySqlFixture {
             public byte[] document(String categoryPath, String title, String description) {
                 var vector = new byte[384];
                 Arrays.fill(vector, (byte) categoryPath.length());
+                ByteBuffer.wrap(vector).putInt(Integer.BYTES, Objects.hash(title, description));
+
                 return vector;
             }
 

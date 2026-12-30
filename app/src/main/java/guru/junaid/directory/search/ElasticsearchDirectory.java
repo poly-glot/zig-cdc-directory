@@ -173,7 +173,7 @@ class ElasticsearchDirectory implements Directory {
         return found.stream().map(hit -> hit.getContent()).toList();
     }
 
-    private static int pages(long total, int size) {
+    static int pages(long total, int size) {
         return Math.clamp(Math.ceilDiv(total, size), 1, RESULT_WINDOW / size);
     }
 

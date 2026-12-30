@@ -8,20 +8,26 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import guru.junaid.directory.catalog.RebuildState;
 import guru.junaid.directory.catalog.SyncCheck;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.stubbing.Answer;
 
 class RebuildTest {
 
@@ -30,6 +36,10 @@ class RebuildTest {
             "2026-12-29T14:18:20Z snapshot table=directory.links rows=10 total=40 seconds=1.0\n";
     private static final String COPIED = COPYING + "2026-12-29T14:18:21Z snapshot done rows=40 seconds=2.0\n";
 
+    private static final SyncCheck IN_SYNC = new SyncCheck(40, 40, true);
+    private static final SyncCheck BEHIND = new SyncCheck(41, 40, false);
+
+    private final AtomicReference<Instant> now = new AtomicReference<>(STARTED);
     private final ConnectorContainer connector = mock();
     private final SearchCluster search = mock();
     private final Reconciliation reconciliation = mock();
@@ -48,11 +58,11 @@ class RebuildTest {
         Files.writeString(mappings.resolve("links.json"), "{\"mappings\":{}}");
 
         connectorIs("running", 0);
-        when(connector.logs(any())).thenReturn(COPIED);
+        when(connector.logs(any())).thenAnswer(copied());
         when(search.exists(anyString())).thenReturn(true);
-        when(reconciliation.check()).thenReturn(new SyncCheck(40, 40, true));
+        when(reconciliation.check()).thenReturn(IN_SYNC);
 
-        rebuild = new Rebuild(connector, search, reconciliation, state, mappings);
+        rebuild = new Rebuild(connector, search, reconciliation, state, mappings, now::get);
     }
 
     @ParameterizedTest
@@ -62,10 +72,22 @@ class RebuildTest {
 
         rebuild.start();
 
-        becomes("failed");
+        becomes(RebuildState.FAILED);
         verify(connector, never()).stop();
         verify(search, never()).recreate(anyString(), anyString());
         assertThat(state.resolve("gtid_executed")).exists();
+
+        until(() -> rebuild.status().indexUsable());
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.FAILED);
+    }
+
+    @Test
+    void anErrorDoesNotLeaveARebuildRunning() {
+        doThrow(new StackOverflowError()).when(connector).stop();
+
+        rebuild.start();
+
+        becomes(RebuildState.FAILED);
     }
 
     @Test
@@ -74,8 +96,8 @@ class RebuildTest {
 
         rebuild.start();
 
-        becomes("failed");
-        assertThat(rebuild.isFinished()).isFalse();
+        becomes(RebuildState.FAILED);
+        assertThat(rebuild.status().indexUsable()).isFalse();
         verify(connector, never()).start();
     }
 
@@ -83,9 +105,10 @@ class RebuildTest {
     void aRebuildThatEndsReportsWhatItFound() {
         rebuild.start();
 
-        becomes("done");
+        becomes(RebuildState.DONE);
         assertThat(rebuild.status().rowsDone()).isEqualTo(40);
-        assertThat(rebuild.status().sync()).isEqualTo(new SyncCheck(40, 40, true));
+        assertThat(rebuild.status().sync()).isEqualTo(IN_SYNC);
+        assertThat(rebuild.begun()).isEqualTo(1);
 
         var order = inOrder(connector, search, reconciliation);
         order.verify(connector).stop();
@@ -95,17 +118,66 @@ class RebuildTest {
     }
 
     @Test
-    void aRebuildIsNotDoneWhileTheBulkLoadSettingsStay() {
+    void aRebuildWhoseBulkLoadSettingsStayHasFailedEvenOnceTheyAreGone() {
         doThrow(new IllegalStateException("refused")).when(search).endBulkLoad(anyString());
 
         rebuild.start();
 
-        becomes("failed");
+        becomes(RebuildState.FAILED);
         verify(reconciliation, never()).check();
 
         doNothing().when(search).endBulkLoad(anyString());
 
-        becomes("done");
+        until(() -> rebuild.status().indexUsable());
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.FAILED);
+        assertThat(rebuild.status().rowsDone()).isEqualTo(10);
+        assertThat(rebuild.status().seconds()).isEqualTo(2);
+    }
+
+    @Test
+    void aStepRefusedOnceAfterTheCopyIsTriedAgain() {
+        doThrow(new IllegalStateException("refused")).doNothing().when(search).endBulkLoad(anyString());
+        when(reconciliation.check()).thenThrow(new IllegalStateException("busy")).thenReturn(IN_SYNC);
+
+        rebuild.start();
+        until(() -> rebuild.status().state() != RebuildState.RUNNING);
+
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.DONE);
+        assertThat(rebuild.status().sync()).isEqualTo(IN_SYNC);
+    }
+
+    @Test
+    void changesMadeDuringTheCopyAreWaitedForBeforeTheCheckIsRecorded() {
+        when(reconciliation.check()).thenReturn(BEHIND, IN_SYNC);
+
+        rebuild.start();
+
+        becomes(RebuildState.DONE);
+        assertThat(rebuild.status().sync()).isEqualTo(IN_SYNC);
+    }
+
+    @Test
+    void aDifferenceThatStaysIsRecorded() {
+        when(reconciliation.check()).thenAnswer(call -> {
+            now.updateAndGet(moment -> moment.plusSeconds(20));
+            return BEHIND;
+        });
+
+        rebuild.start();
+
+        becomes(RebuildState.DONE);
+        assertThat(rebuild.status().sync()).isEqualTo(BEHIND);
+        verify(reconciliation, times(2)).check();
+    }
+
+    @Test
+    void aConnectorDockerRestartedDuringTheSnapshotFailsTheRebuild() {
+        when(connector.logs(any())).thenReturn(COPYING);
+        when(connector.state()).thenReturn(stateOf("running", 0), stateOf("running", 1));
+
+        rebuild.start();
+
+        becomes(RebuildState.FAILED);
     }
 
     @Test
@@ -115,7 +187,7 @@ class RebuildTest {
 
         rebuild.start();
 
-        becomes("failed");
+        becomes(RebuildState.FAILED);
         assertThat(rebuild.status().rowsDone()).isEqualTo(10);
         assertThat(rebuild.status().rowsTotal()).isEqualTo(40);
     }
@@ -124,7 +196,7 @@ class RebuildTest {
     void anApplicationStartedOverACompleteIndexIsIdle() {
         rebuild.resume();
 
-        assertThat(rebuild.status().state()).isEqualTo("idle");
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.IDLE);
         verify(search).endBulkLoad("categories,links");
     }
 
@@ -134,7 +206,7 @@ class RebuildTest {
 
         rebuild.resume();
 
-        assertThat(rebuild.status().state()).isEqualTo("failed");
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.FAILED);
     }
 
     @Test
@@ -143,18 +215,18 @@ class RebuildTest {
 
         rebuild.resume();
 
-        assertThat(rebuild.status().state()).isEqualTo("failed");
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.FAILED);
     }
 
     @Test
     void anApplicationStartedDuringTheSnapshotFollowsItToTheEnd() throws IOException {
+        when(connector.logs(STARTED)).thenReturn(COPYING).thenAnswer(copied());
         Files.delete(state.resolve("gtid_executed"));
-        when(connector.logs(STARTED)).thenReturn(COPYING, COPIED);
 
         rebuild.resume();
-        assertThat(rebuild.isFinished()).isFalse();
+        assertThat(rebuild.status().indexUsable()).isFalse();
 
-        becomes("done");
+        becomes(RebuildState.DONE);
         verify(connector, never()).stop();
         verify(search).endBulkLoad("categories,links");
     }
@@ -163,11 +235,11 @@ class RebuildTest {
     void anIndexSeenToBeCompleteEndsTheFailure() {
         connectorIs("created", 0);
         rebuild.resume();
-        assertThat(rebuild.status().state()).isEqualTo("failed");
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.FAILED);
 
         connectorIs("running", 0);
 
-        becomes("idle");
+        becomes(RebuildState.IDLE);
     }
 
     private void connectorIs(String status, int restarts) {
@@ -178,13 +250,27 @@ class RebuildTest {
         return new ConnectorContainer.State("zigcdc-demo", restarts, STARTED, status);
     }
 
-    private void becomes(String expected) {
-        var deadline = Instant.now().plus(Duration.ofSeconds(10));
+    private Answer<String> copied() {
+        return call -> {
+            Files.writeString(state.resolve("gtid_executed"), "1-13");
 
-        while (!expected.equals(rebuild.status().state()) && Instant.now().isBefore(deadline)) {
-            Thread.onSpinWait();
-        }
+            return COPIED;
+        };
+    }
+
+    private void becomes(RebuildState expected) {
+        until(() -> rebuild.status().state() == expected);
 
         assertThat(rebuild.status().state()).isEqualTo(expected);
+    }
+
+    private static void until(BooleanSupplier expected) {
+        var deadline = Instant.now().plus(Duration.ofSeconds(10));
+
+        while (!expected.getAsBoolean() && Instant.now().isBefore(deadline)) {
+            LockSupport.parkNanos(Duration.ofMillis(5).toNanos());
+        }
+
+        assertThat(expected.getAsBoolean()).isTrue();
     }
 }

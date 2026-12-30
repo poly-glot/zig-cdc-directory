@@ -7,6 +7,7 @@ import guru.junaid.directory.catalog.ChangeKind;
 import guru.junaid.directory.catalog.Directory;
 import guru.junaid.directory.catalog.LinkStatus;
 import guru.junaid.directory.catalog.Proof;
+import guru.junaid.directory.catalog.RebuildState;
 import guru.junaid.directory.mysql.CatalogAdmin;
 import guru.junaid.directory.mysql.CategoryEntity;
 import guru.junaid.directory.mysql.CategoryRepository;
@@ -20,7 +21,6 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -53,12 +53,12 @@ class AdminActions {
 
     @PostMapping(path = "/categories/{id}/links", consumes = APPLICATION_JSON_VALUE)
     Outcome addLink(@PathVariable long id, @Valid @RequestBody LinkForm form) {
-        return outcome(admin.addLink(form.draft(id)));
+        return outcome(admin.addLink(form.draft(id, "")));
     }
 
     @PostMapping(path = "/links/{id}", consumes = APPLICATION_JSON_VALUE)
     Outcome editLink(@PathVariable long id, @Valid @RequestBody LinkForm form) {
-        return outcome(admin.editLink(id, form.draft(null)));
+        return outcome(admin.editLink(id, form.openedIn(), form.draft(null, null)));
     }
 
     @PostMapping(path = "/links/{id}/delete", consumes = APPLICATION_JSON_VALUE)
@@ -217,12 +217,10 @@ class AdminActions {
     }
 
     private Outcome outcome(Change change, String phrase, Long select) {
-        var start = System.nanoTime();
         var report = proof.observe(change);
-        var waited = Duration.ofNanos(System.nanoTime() - start);
-        var isRebuilding = "running".equals(proof.rebuild().state());
+        var isRebuilding = proof.rebuild().state() == RebuildState.RUNNING;
 
-        return Outcome.of(change, report, phrase, select, waited, isRebuilding);
+        return Outcome.of(change, report, phrase, select, isRebuilding);
     }
 
     record NameForm(@NotBlank @Size(max = 128)
@@ -251,10 +249,11 @@ class AdminActions {
                     @NotBlank @Size(max = 255) String title,
                     @Size(max = 1024) String description,
                     LinkStatus status,
-                    Long categoryId) {
+                    Long categoryId,
+                    Long openedIn) {
 
-        LinkDraft draft(Long defaultCategory) {
-            var text = description == null ? "" : description.strip();
+        LinkDraft draft(Long defaultCategory, String defaultDescription) {
+            var text = description == null ? defaultDescription : description.strip();
             var category = categoryId == null ? defaultCategory : categoryId;
 
             return new LinkDraft(category, url.strip(), title.strip(), text, status);

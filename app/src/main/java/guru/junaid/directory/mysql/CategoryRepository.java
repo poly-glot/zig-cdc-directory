@@ -36,6 +36,15 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, Long> 
 
     boolean existsByParentId(long parentId);
 
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<CategoryEntity> findFirstByParentId(long parentId);
+
+    @Query("select c.path from CategoryEntity c where c.id = :id")
+    Optional<String> pathOf(long id);
+
+    @Query("select c.idPath from CategoryEntity c where c.id in :ids")
+    List<String> idPathsOf(Collection<Long> ids);
+
     @Query("select distinct c.parentId from CategoryEntity c where c.parentId in :ids")
     Set<Long> parentsAmong(Collection<Long> ids);
 
@@ -65,11 +74,12 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, Long> 
     @Query(value = """
             UPDATE categories
             SET name = IF(id = :id, :name, name),
+                slug = IF(id = :id, :slug, slug),
                 path = CONCAT(:newPath, SUBSTRING(path, CHAR_LENGTH(:oldPath) + 1)),
                 top = :top
             WHERE id_path LIKE CONCAT(:idPath, '%')
             """, nativeQuery = true)
-    void renameSubtree(long id, String idPath, String name, String oldPath, String newPath, String top);
+    void renameSubtree(long id, String idPath, String name, String slug, String oldPath, String newPath, String top);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """

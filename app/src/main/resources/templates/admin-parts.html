@@ -92,7 +92,7 @@
             <tr><td class="table__tick" th:if="${isSelectable}"><label class="tick"><input class="tick__box" type="checkbox" autocomplete="off" aria-label="Select every link on this page"></label></td><th scope="col">Title</th><th scope="col">URL</th><th scope="col">Status</th><td></td></tr>
         </thead>
         <tbody>
-            <tr th:each="hit : ${rows}" th:with="link=${hit.link}, status=${#strings.capitalize(#strings.toLowerCase(hit.link.status.name()))}" th:attr="data-link=${link.id}, data-title=${link.title}, data-url=${link.url}, data-description=${link.description}, data-status=${link.status.name()}, data-path=${format.name(hit.categoryPath)}">
+            <tr th:each="hit : ${rows}" th:with="link=${hit.link}, status=${#strings.capitalize(#strings.toLowerCase(hit.link.status.name()))}" th:attr="data-link=${link.id}, data-title=${link.title}, data-url=${link.url}, data-description=${link.description}, data-status=${link.status.name()}, data-path=${format.name(hit.categoryPath)}, data-filed-in=${link.categoryId}">
                 <td class="table__tick" th:if="${isSelectable}"><label class="tick"><input class="tick__box" type="checkbox" autocomplete="off" th:attr="aria-label=|Select ${link.title}|"></label></td>
                 <td class="table__title"><a class="table__link" th:href="${format.href(link.url)}" th:text="${link.title}" target="_blank" rel="noopener noreferrer"></a></td>
                 <td class="table__address" th:text="${format.address(link.url)}"></td>

@@ -3,6 +3,8 @@ import { ask, readValues } from './dialog.js';
 import { announce, showChange, showRebuild, showSaving, stopRebuild } from './outcome.js';
 import { openToolbar, refreshProof } from './shell.js';
 
+const CONFLICT = 409;
+
 const tree = document.querySelector('.tree');
 const desk = document.querySelector('.desk');
 const find = document.querySelector('#find');
@@ -168,7 +170,7 @@ async function post(url, values) {
     const body = await response.json();
 
     if (!response.ok) {
-        throw new Error(body.message ?? `The server answered ${response.status}.`);
+        throw new Error(body.message ?? `The server answered ${response.status}.`, { cause: response.status });
     }
 
     return body;
@@ -188,6 +190,26 @@ async function answers(action, current) {
     return (await ask(action, current)) ? readValues() : null;
 }
 
+function showFound() {
+    const query = find.value.trim();
+
+    if (query === '') {
+        openTree(lastCategory);
+        return showDesk(`/admin/desk/${lastCategory}`);
+    }
+
+    const encoded = encodeURIComponent(query);
+
+    showTree(`/admin/find/categories?q=${encoded}`);
+    return showDesk(`/admin/find/links?q=${encoded}`);
+}
+
+async function showAgain(current) {
+    const isFinding = find.value.trim() !== '';
+
+    await (isFinding ? showFound() : showDesk(deskAfter(null, current)));
+}
+
 async function run(trigger) {
     const action = ACTIONS[trigger.dataset.action];
     const current = context(trigger.closest('tr'));
@@ -204,6 +226,8 @@ async function run(trigger) {
     if (action.bulk) {
         values.links = current.links;
     }
+
+    Object.assign(values, action.adds?.(current));
 
     if (values.status === current.link?.status) {
         delete values.status;
@@ -230,6 +254,10 @@ async function run(trigger) {
         await showDesk(deskAfter(next, current), current.link);
     } catch (error) {
         showFailure(error.message);
+
+        if (error.cause === CONFLICT) {
+            await showAgain(current);
+        }
     }
 }
 
@@ -338,20 +366,7 @@ desk.addEventListener('keydown', (event) => {
     chooseTab(next);
 });
 
-find.addEventListener('input', () => {
-    const query = find.value.trim();
-
-    if (query === '') {
-        openTree(lastCategory);
-        showDesk(`/admin/desk/${lastCategory}`);
-        return;
-    }
-
-    const encoded = encodeURIComponent(query);
-
-    showTree(`/admin/find/categories?q=${encoded}`);
-    showDesk(`/admin/find/links?q=${encoded}`);
-});
+find.addEventListener('input', showFound);
 
 parentFind.addEventListener('input', () => {
     const query = encodeURIComponent(parentFind.value.trim());

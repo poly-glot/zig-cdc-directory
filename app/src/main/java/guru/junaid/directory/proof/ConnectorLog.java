@@ -5,11 +5,13 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-record ConnectorLog(List<Echo> echoes, List<ByQuery> byQueries) {
+record ConnectorLog(List<Echo> echoes, List<ByQuery> byQueries, List<Instant> unreadable) {
 
     private static final Pattern BY_QUERY = Pattern.compile("elasticsearch by_query op=(\\w+) index=(\\S+) docs=(\\d+)");
 
@@ -43,6 +45,7 @@ record ConnectorLog(List<Echo> echoes, List<ByQuery> byQueries) {
     static ConnectorLog parse(String text) {
         var echoes = new ArrayList<Echo>();
         var byQueries = new ArrayList<ByQuery>();
+        var unreadable = new ArrayList<Instant>();
 
         for (var raw : text.split("\n")) {
             var space = raw.indexOf(' ');
@@ -53,7 +56,9 @@ record ConnectorLog(List<Echo> echoes, List<ByQuery> byQueries) {
 
             var line = raw.substring(space + 1);
             if (line.startsWith("{\"op\":")) {
-                echoes.add(new Echo(loggedAt, line, JsonMapper.shared().readTree(line)));
+                event(line).ifPresentOrElse(
+                        event -> echoes.add(new Echo(loggedAt, line, event)),
+                        () -> unreadable.add(loggedAt));
                 continue;
             }
 
@@ -65,7 +70,15 @@ record ConnectorLog(List<Echo> echoes, List<ByQuery> byQueries) {
 
         echoes.sort(Comparator.comparing(Echo::loggedAt));
 
-        return new ConnectorLog(echoes, byQueries);
+        return new ConnectorLog(echoes, byQueries, unreadable);
+    }
+
+    private static Optional<JsonNode> event(String line) {
+        try {
+            return Optional.of(JsonMapper.shared().readTree(line));
+        } catch (JacksonException splitByDocker) {
+            return Optional.empty();
+        }
     }
 
     private static Instant instant(String text) {

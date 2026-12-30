@@ -66,7 +66,8 @@ final class Stores implements AutoCloseable {
 
     void copyLinksOf(long categoryId) {
         var rows = database().sql("""
-                        SELECT l.id, l.category_id, l.title, c.path FROM links l
+                        SELECT l.id, l.category_id, l.title, c.path, FLOOR(UNIX_TIMESTAMP(l.updated_at) * 1000) AS updated_at
+                        FROM links l
                         JOIN categories c ON c.id = l.category_id
                         WHERE l.category_id = ? AND l.status = 'approved'""")
                 .param(categoryId)
@@ -85,6 +86,11 @@ final class Stores implements AutoCloseable {
                 .toBodilessEntity();
     }
 
+    void delete(String index, long id) {
+        RestClient.create(url()).delete().uri("/" + index + "/_doc/" + id).retrieve().toBodilessEntity();
+        search().refresh(index);
+    }
+
     String settings(String index) {
         return RestClient.create(url()).get().uri("/" + index + "/_settings").retrieve().body(String.class);
     }
@@ -96,7 +102,9 @@ final class Stores implements AutoCloseable {
     }
 
     private void copyCategory(long id) {
-        var row = database().sql("SELECT id, name, path, id_path FROM categories WHERE id = ?")
+        var row = database().sql("""
+                        SELECT id, name, path, id_path, FLOOR(UNIX_TIMESTAMP(updated_at) * 1000) AS updated_at
+                        FROM categories WHERE id = ?""")
                 .param(id)
                 .query()
                 .singleRow();
@@ -109,7 +117,8 @@ final class Stores implements AutoCloseable {
                 "category", Map.of("path", row.get("path")),
                 "category_id", row.get("category_id"),
                 "id", row.get("id"),
-                "title", row.get("title")));
+                "title", row.get("title"),
+                "updated_at", row.get("updated_at")));
     }
 
     private void put(String index, Object id, Map<String, Object> document) {
@@ -117,7 +126,7 @@ final class Stores implements AutoCloseable {
         search().refresh(index);
     }
 
-    private String url() {
+    String url() {
         return "http://" + elasticsearch.getHttpHostAddress();
     }
 

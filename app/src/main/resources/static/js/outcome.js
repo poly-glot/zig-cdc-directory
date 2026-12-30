@@ -87,7 +87,7 @@ export function showRebuild(status) {
     announce(status.sentence);
     paintProof(status.proof);
 
-    if (status.state === 'done') {
+    if (status.indexUsable) {
         refreshProof();
     }
 
@@ -95,7 +95,7 @@ export function showRebuild(status) {
         showProgress(status);
     }
 
-    if (isRunning || status.state === 'failed') {
+    if (!status.indexUsable) {
         rebuildTimer = setTimeout(pollRebuild, POLL_MS);
     }
 }

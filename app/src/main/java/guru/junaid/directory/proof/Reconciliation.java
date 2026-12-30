@@ -3,6 +3,7 @@ package guru.junaid.directory.proof;
 import guru.junaid.directory.catalog.SyncCheck;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -25,6 +26,8 @@ class Reconciliation {
             "size", 0,
             "track_total_hits", true);
 
+    private static final Executor VIRTUAL = Thread::startVirtualThread;
+
     private final JdbcClient database;
     private final SearchCluster search;
 
@@ -36,10 +39,10 @@ class Reconciliation {
     SyncCheck check() {
         search.refresh("links,categories");
 
-        var mysqlLinks = CompletableFuture.supplyAsync(() -> mysql(LINKS));
-        var mysqlCategories = CompletableFuture.supplyAsync(() -> mysql(CATEGORIES));
-        var searchLinks = CompletableFuture.supplyAsync(() -> elasticsearch("links"));
-        var searchCategories = CompletableFuture.supplyAsync(() -> elasticsearch("categories"));
+        var mysqlLinks = CompletableFuture.supplyAsync(() -> mysql(LINKS), VIRTUAL);
+        var mysqlCategories = CompletableFuture.supplyAsync(() -> mysql(CATEGORIES), VIRTUAL);
+        var searchLinks = CompletableFuture.supplyAsync(() -> elasticsearch("links"), VIRTUAL);
+        var searchCategories = CompletableFuture.supplyAsync(() -> elasticsearch("categories"), VIRTUAL);
 
         var links = mysqlLinks.join();
         var copy = searchLinks.join();

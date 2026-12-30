@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import guru.junaid.directory.catalog.Change;
 import guru.junaid.directory.catalog.ChangeKind;
 import guru.junaid.directory.catalog.ChangeReport;
+import guru.junaid.directory.catalog.RebuildState;
 import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -47,7 +48,7 @@ class StackTest {
     @BeforeEach
     void theIndexIsComplete() {
         rebuild.resume();
-        assertThat(rebuild.isFinished()).isTrue();
+        assertThat(rebuild.status().indexUsable()).isTrue();
     }
 
     @Test
@@ -122,12 +123,12 @@ class StackTest {
 
         proof.startRebuild();
         var deadline = Instant.now().plus(Duration.ofMinutes(3));
-        while ("running".equals(proof.rebuild().state()) && Instant.now().isBefore(deadline)) {
+        while (proof.rebuild().state() == RebuildState.RUNNING && Instant.now().isBefore(deadline)) {
             Thread.sleep(200);
         }
 
         var status = proof.rebuild();
-        assertThat(status.state()).isEqualTo("done");
+        assertThat(status.state()).isEqualTo(RebuildState.DONE);
         assertThat(status.seconds()).isNotNull();
         assertThat(status.sync().checksumsMatch()).isTrue();
         assertThat(status.rowsDone()).isEqualTo(status.sync().mysqlLinks());
