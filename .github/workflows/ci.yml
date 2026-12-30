@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  cancel-in-progress: true
+  group: ci-${{ github.ref }}
+
+env:
+  JAVA_VERSION: "25"
+  NODE_VERSION: "22"
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-quality:
+    defaults:
+      run:
+        working-directory: app
+    name: Lint & Quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          cache: maven
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Static files lint
+        run: npm ci && npm run lint && npm run format:check
+
+      - name: Java quality gates
+        run: ./mvnw -B compile pmd:check spotbugs:check
+
+  test:
+    name: Unit Tests
+    needs: lint-and-quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          cache: maven
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - id: model
+        uses: actions/cache@v4
+        with:
+          key: model-${{ hashFiles('fetch-model.sh') }}
+          path: models
+
+      - if: steps.model.outputs.cache-hit != 'true'
+        name: Fetch the embedding model
+        run: ./fetch-model.sh
+
+      - name: Unit tests
+        run: ./mvnw -B test -P no-checks
+        working-directory: app
+
+      - name: Loader tests
+        run: python3 -m unittest discover -s load -p 'test_*.py'
+
+  integration-test:
+    name: Integration Tests
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          cache: maven
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - id: model
+        uses: actions/cache@v4
+        with:
+          key: model-${{ hashFiles('fetch-model.sh') }}
+          path: models
+
+      - if: steps.model.outputs.cache-hit != 'true'
+        name: Fetch the embedding model
+        run: ./fetch-model.sh
+
+      - name: Integration tests and coverage
+        run: ./mvnw -B verify -Dcheckstyle.skip -Dpmd.skip -Dspotbugs.skip
+        working-directory: app
+
+  build:
+    name: Build
+    needs: [lint-and-quality, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image (validate only)
+        uses: docker/build-push-action@v5
+        with:
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          context: app
+          push: false
+          tags: zig-cdc-directory:ci

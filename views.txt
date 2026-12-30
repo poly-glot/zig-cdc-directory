@@ -1,0 +1,9 @@
+document links
+root directory.links
+omit created_at
+filter status approved
+embed category links_category name slug path top
+vector embedding int8
+
+document categories
+root directory.categories

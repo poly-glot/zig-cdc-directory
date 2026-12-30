@@ -1,0 +1,60 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Search · Directory', ~{::.head}, ~{::.body})}">
+<head>
+    <th:block class="head">
+        <link rel="stylesheet" th:href="@{/css/browse.css}">
+        <link rel="stylesheet" th:href="@{/css/search.css}">
+    </th:block>
+</head>
+<body>
+    <th:block class="body">
+        <header th:replace="~{site :: bar(${q})}"></header>
+        <main class="main main--search">
+            <div>
+                <h1 class="visually-hidden">Search results</h1>
+                <form method="get" th:action="@{/search}">
+                    <input type="hidden" name="q" th:value="${q}">
+                    <input type="hidden" name="top" th:value="${top}" th:disabled="${top == null}">
+                    <div class="switch switch--mode" role="group" aria-label="Search mode">
+                        <button class="switch__option" name="mode" th:each="button : ${modes}" th:value="${button.value}" th:disabled="${button.disabled}" th:attr="aria-pressed=${button.pressed}" th:text="${button.label}"></button>
+                    </div>
+                </form>
+                <p class="search__total" th:text="${total}"></p>
+                <ol class="cards">
+                    <th:block th:each="hit : ${found.hits}">
+                        <li th:replace="~{site :: card(${hit.link}, ${hit.categoryPath})}"></li>
+                    </th:block>
+                </ol>
+                <nav aria-label="Pages" th:if="${found.pages > 1}">
+                    <form class="paging" method="get" th:action="@{/search}">
+                        <input type="hidden" name="q" th:value="${q}">
+                        <input type="hidden" name="mode" th:value="${mode}">
+                        <input type="hidden" name="top" th:value="${top}" th:disabled="${top == null}">
+                        <button class="control" name="page" th:value="${found.page - 1}" th:disabled="${found.page == 1}">Previous</button>
+                        <p class="paging__page" th:text="|Page ${format.number(found.page)} of ${format.number(found.pages)}|"></p>
+                        <button class="control" name="page" th:value="${found.page + 1}" th:disabled="${found.page == found.pages}">Next</button>
+                    </form>
+                </nav>
+            </div>
+            <aside class="facets" aria-labelledby="facets-title">
+                <h2 class="facets__title" id="facets-title">Narrow by category</h2>
+                <form method="get" th:action="@{/search}" th:if="${store == 'elasticsearch'}">
+                    <input type="hidden" name="q" th:value="${q}">
+                    <input type="hidden" name="mode" th:value="${mode}">
+                    <ul class="facets__list">
+                        <li class="facet" th:each="facet : ${found.facets}">
+                            <button class="facet__toggle" name="top" th:value="${facet.top == top ? '' : facet.top}" th:attr="aria-pressed=${facet.top == top}">
+                                <span class="facet__name" th:text="${format.name(facet.top)}"></span>
+                                <span class="facet__count" th:text="${format.number(facet.count)}"></span>
+                                <svg class="category__arrow" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-width="1.5" viewBox="0 0 8 12" width="8"><path d="m1.5 1 5 5-5 5"/></svg>
+                            </button>
+                        </li>
+                    </ul>
+                </form>
+                <p class="facets__note" th:if="${store == 'mysql'}">MySQL has no semantic search or category counts here. Switch to Elasticsearch.</p>
+            </aside>
+        </main>
+        <th:block th:replace="~{site :: footer}"/>
+    </th:block>
+</body>
+</html>

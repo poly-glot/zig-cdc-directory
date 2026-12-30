@@ -1,0 +1,26 @@
+package guru.junaid.directory.proof;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+
+final class HttpClients {
+
+    static final Duration READ_LIMIT = Duration.ofSeconds(30);
+
+    private static final Duration CONNECT_LIMIT = Duration.ofSeconds(2);
+
+    private HttpClients() {}
+
+    static RestClient to(String url, Duration readLimit) {
+        var client = HttpClient.newBuilder()
+                .connectTimeout(CONNECT_LIMIT)
+                .version(HttpClient.Version.HTTP_1_1)
+                .build();
+        var requests = new JdkClientHttpRequestFactory(client);
+        requests.setReadTimeout(readLimit);
+
+        return RestClient.builder().baseUrl(url).requestFactory(requests).build();
+    }
+}

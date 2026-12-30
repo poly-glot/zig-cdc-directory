@@ -1,0 +1,134 @@
+name: zigcdc-demo
+
+networks:
+  control:
+    internal: true
+
+services:
+  app:
+    build: ./app
+    depends_on:
+      docker-proxy:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    environment:
+      CDC_STATE_DIR: /state
+      CONNECTOR_CONTAINER: zigcdc-demo-cdc
+      DOCKER_URL: http://docker-proxy:2375
+      ELASTICSEARCH_URL: http://elasticsearch:9200
+      EMBEDDING_MODEL_DIR: /models/bge-small-en-v1.5
+      MAPPINGS_DIR: /mappings
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+    healthcheck:
+      interval: 2s
+      retries: 90
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/8300"]
+    image: zigcdc-demo-app
+    networks: [control, default]
+    ports: ["127.0.0.1:8300:8300"]
+    volumes:
+      - ./elasticsearch:/mappings:ro
+      - ./models:/models:ro
+      - cdc-state:/state
+
+  cdc:
+    build:
+      context: ${ZIG_CDC_SOURCE:-../mysql-listener}
+      dockerfile: Dockerfile
+    container_name: zigcdc-demo-cdc
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    environment:
+      CDC_ES_ECHO: "on"
+      CDC_ES_ENDPOINT: http://elasticsearch:9200
+      CDC_INCLUDE: directory.categories,directory.links
+      CDC_NAME: directory
+      CDC_OFFSET_FILE: /state/gtid_executed
+      CDC_SCHEMA_HISTORY_FILE: /state/schema_history
+      CDC_SERVER_ID: "5410"
+      CDC_SINK: elasticsearch
+      CDC_SNAPSHOT: initial
+      CDC_VIEWS_FILE: /demo/views.txt
+      MYSQL_HOST: mysql
+      MYSQL_PASSWORD: cdc-pass
+      MYSQL_PORT: "3306"
+      MYSQL_TLS: "off"
+      MYSQL_USER: cdc
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://app:8300
+      OTEL_METRIC_EXPORT_INTERVAL: "1000"
+    image: zigcdc-demo-cdc
+    init: true
+    logging:
+      driver: json-file
+      options:
+        max-file: "4"
+        max-size: 100m
+    mem_limit: 64m
+    read_only: true
+    restart: unless-stopped
+    user: "1000:1000"
+    volumes:
+      - ./views.txt:/demo/views.txt:ro
+      - cdc-state:/state
+
+  docker-proxy:
+    environment:
+      CONNECTOR_CONTAINER: zigcdc-demo-cdc
+    image: haproxy:3.2-alpine
+    networks: [control]
+    user: root
+    volumes:
+      - ./docker-proxy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  elasticsearch:
+    environment:
+      ES_JAVA_OPTS: -Xms2g -Xmx2g
+      cluster.routing.allocation.disk.threshold_enabled: "false"
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+    healthcheck:
+      interval: 2s
+      retries: 90
+      test: ["CMD", "curl", "-fs", "http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=1s"]
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.9
+    ports: ["127.0.0.1:19200:9200"]
+    volumes:
+      - elasticsearch9-data:/usr/share/elasticsearch/data
+
+  mysql:
+    command:
+      - --binlog-format=ROW
+      - --binlog-row-image=FULL
+      - --binlog-row-metadata=MINIMAL
+      - --enforce-gtid-consistency=ON
+      - --gtid-mode=ON
+      - --innodb-buffer-pool-size=2G
+      - --log-bin=mysql-bin
+      - --server-id=1
+    environment:
+      MYSQL_DATABASE: directory
+      MYSQL_PASSWORD: demo-pass
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_USER: demo
+    healthcheck:
+      interval: 2s
+      retries: 90
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot"]
+    image: mysql:8.4
+    ports: ["127.0.0.1:33306:3306"]
+    volumes:
+      - ./mysql:/docker-entrypoint-initdb.d:ro
+      - mysql84-data:/var/lib/mysql
+
+volumes:
+  cdc-state:
+  elasticsearch9-data:
+  mysql84-data:

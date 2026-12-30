@@ -1,0 +1,109 @@
+<ul class="tree__branch" th:fragment="tree">
+    <li th:replace="~{admin-parts :: nodes(${nodes})}"></li>
+</ul>
+
+<th:block th:fragment="nodes(level)">
+    <li th:each="node : ${level}">
+        <button class="tree__link" type="button" th:attr="data-category=${node.id}, aria-expanded=${node.hasChildren ? node.expanded : null}, aria-current=${node.current ? 'true' : null}" th:text="${format.name(node.name)}"></button>
+        <ul class="tree__branch" th:if="${node.expanded}">
+            <li th:replace="~{admin-parts :: nodes(${node.children})}"></li>
+        </ul>
+    </li>
+</th:block>
+
+<ul class="tree__branch" th:fragment="matches">
+    <li th:each="match : ${matches}">
+        <button class="tree__link" type="button" th:attr="data-category=${match.id}, aria-expanded=${parents.contains(match.id) ? 'false' : null}, title=${format.name(match.path)}" th:text="${format.name(match.name)}"></button>
+    </li>
+</ul>
+
+<th:block th:fragment="desk">
+    <th:block th:if="${desk != null}">
+        <nav aria-label="Breadcrumb">
+            <ol class="trail">
+                <li th:replace="~{site :: crumbs(${desk.crumbs}, '/admin?category=')}"></li>
+            </ol>
+        </nav>
+        <div class="desk__head">
+            <div class="headline headline--desk" th:attr="data-category=${desk.category.id}, data-name=${desk.category.name}, data-path=${format.name(desk.category.path)}, data-count=${format.number(desk.category.subtreeCount)}, data-total=${format.number(desk.filedHere)}, data-pending=${desk.pending}, data-listed=${desk.page}">
+                <h1 class="headline__word" th:text="${format.name(desk.category.name)}"></h1>
+                <p class="headline__count" th:text="${format.linksOnDesk(desk.category.subtreeCount, desk.listed)}"></p>
+            </div>
+            <div class="tabs" role="tablist" aria-label="What to manage">
+                <button class="tabs__tab" type="button" role="tab" id="tab-links" data-tab="links" aria-controls="panel-links" aria-selected="true">Links <span class="tabs__count" th:text="${format.number(desk.linkTotal())}"></span></button>
+                <button class="tabs__tab" type="button" role="tab" id="tab-category" data-tab="category" aria-controls="panel-category" aria-selected="false" tabindex="-1">Category <span class="tabs__count" th:unless="${desk.children.isEmpty()}" th:text="${format.number(desk.children.size())}"></span></button>
+            </div>
+        </div>
+        <div role="tabpanel" id="panel-links" aria-labelledby="tab-links">
+            <div class="desk__bar">
+                <button class="action action--primary" type="button" data-action="addLink">New link</button>
+                <button class="action" type="button" data-action="approve" th:if="${desk.pending > 0}" th:text="|Approve ${format.number(desk.pending)} pending${desk.children.isEmpty() ? '' : ' directly in ' + format.name(desk.category.name)}|"></button>
+                <div class="selection" role="group" aria-label="Selected links" hidden>
+                    <p class="selection__count" role="status"></p>
+                    <button class="action" type="button" data-clear>Clear</button>
+                    <span class="actions__rule" aria-hidden="true"></span>
+                    <button class="action" type="button" data-action="approveLinks">Approve</button>
+                    <button class="action" type="button" data-action="rejectLinks">Reject</button>
+                    <button class="action" type="button" data-action="moveLinks">Move to…</button>
+                    <div class="actions__apart">
+                        <span class="actions__rule" aria-hidden="true"></span>
+                        <button class="action action--danger" type="button" data-action="deleteLinks">Delete</button>
+                    </div>
+                </div>
+            </div>
+            <th:block th:with="end=${format.listingEnd(desk.listed, !desk.children.isEmpty())}">
+                <p class="desk__note" th:if="${end != null}" th:text="${end}"></p>
+            </th:block>
+            <th:block th:unless="${desk.rows.isEmpty()}">
+                <th:block th:replace="~{admin-parts :: table(${desk.rows}, true)}"/>
+            </th:block>
+            <nav aria-label="Pages" th:if="${desk.pages > 1}">
+                <div class="paging">
+                    <button class="control" type="button" th:attr="data-page=${desk.page - 1}" th:disabled="${desk.page == 1}">Previous</button>
+                    <p class="paging__page" th:text="|Page ${format.number(desk.page)} of ${format.number(desk.pages)}|"></p>
+                    <button class="control" type="button" th:attr="data-page=${desk.page + 1}" th:disabled="${desk.page == desk.pages}">Next</button>
+                </div>
+            </nav>
+        </div>
+        <div role="tabpanel" id="panel-category" aria-labelledby="tab-category" hidden>
+            <div class="desk__bar">
+                <button class="action action--flush" type="button" data-action="rename">Rename</button>
+                <button class="action" type="button" data-action="move">Move</button>
+                <button class="action" type="button" data-action="addCategory">New subcategory</button>
+                <div class="actions__apart">
+                    <span class="actions__rule" aria-hidden="true"></span>
+                    <button class="action action--danger" type="button" data-action="deleteCategory">Delete</button>
+                </div>
+            </div>
+            <p class="desk__note" th:if="${desk.children.isEmpty()}">No subcategories.</p>
+            <h2 class="listed" th:unless="${desk.children.isEmpty()}">Subcategories</h2>
+            <section th:replace="~{site :: subcategories(${desk.children}, '/admin?category=')}"></section>
+        </div>
+    </th:block>
+</th:block>
+
+<th:block th:fragment="found">
+    <th:block th:replace="~{admin-parts :: table(${rows}, false)}"/>
+</th:block>
+
+<div class="desk__scroll" th:fragment="table(rows, isSelectable)">
+    <table class="table">
+        <thead>
+            <tr><td class="table__tick" th:if="${isSelectable}"><label class="tick"><input class="tick__box" type="checkbox" autocomplete="off" aria-label="Select every link on this page"></label></td><th scope="col">Title</th><th scope="col">URL</th><th scope="col">Status</th><td></td></tr>
+        </thead>
+        <tbody>
+            <tr th:each="hit : ${rows}" th:with="link=${hit.link}, status=${#strings.capitalize(#strings.toLowerCase(hit.link.status.name()))}" th:attr="data-link=${link.id}, data-title=${link.title}, data-url=${link.url}, data-description=${link.description}, data-status=${link.status.name()}, data-path=${format.name(hit.categoryPath)}">
+                <td class="table__tick" th:if="${isSelectable}"><label class="tick"><input class="tick__box" type="checkbox" autocomplete="off" th:attr="aria-label=|Select ${link.title}|"></label></td>
+                <td class="table__title"><a class="table__link" th:href="${format.href(link.url)}" th:text="${link.title}" target="_blank" rel="noopener noreferrer"></a></td>
+                <td class="table__address" th:text="${format.address(link.url)}"></td>
+                <td><span th:class="|status status--${#strings.toLowerCase(link.status.name())}|" th:text="${status}"></span></td>
+                <td class="table__actions"><button class="text-button" type="button" data-action="editLink" th:attr="aria-label=|Edit ${link.title}|">Edit</button> <button class="text-button text-button--danger" type="button" data-action="deleteLink" th:attr="aria-label=|Delete ${link.title}|">Delete</button></td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<th:block th:fragment="parents">
+    <option th:each="candidate : ${candidates}" th:value="${candidate.id}" th:text="${format.name(candidate.path)}"></option>
+    <option th:if="${hasMore}" disabled>More match. Type more of the name, or paste the category id.</option>
+</th:block>

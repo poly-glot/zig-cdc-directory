@@ -1,0 +1,72 @@
+<header th:fragment="bar(query)" class="bar">
+    <a class="bar__name" th:href="@{/}">Directory</a>
+    <form class="field" role="search" method="get" th:action="@{/search}">
+        <label class="field__label" for="q" aria-hidden="true">
+            <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-width="1.5" viewBox="0 0 20 20" width="20"><circle cx="8.5" cy="8.5" r="5.75"/><path d="M12.75 12.75 17.5 17.5"/></svg>
+        </label>
+        <input class="field__input" id="q" name="q" type="search" maxlength="200" th:value="${query}" th:attr="aria-label=${searchBox}, placeholder=${searchBox}">
+    </form>
+    <div class="switch" role="group" aria-label="Answering store">
+        <button class="switch__option" type="button" value="mysql" th:attr="aria-pressed=${store == 'mysql'}">MySQL</button>
+        <button class="switch__option" type="button" value="elasticsearch" th:attr="aria-pressed=${store == 'elasticsearch'}">Elasticsearch</button>
+    </div>
+    <a class="control" th:href="@{/admin}">Admin</a>
+</header>
+
+<th:block th:fragment="footer">
+    <section class="toolbar" id="toolbar" aria-label="Details" tabindex="-1" hidden>
+        <div class="proof">
+            <th:block th:replace="~{site :: proof}"/>
+        </div>
+        <div class="toolbar__actions">
+            <button class="control control--inverse toolbar__close" type="button">Close</button>
+        </div>
+    </section>
+    <footer class="strip strip--store">
+        <p class="strip__answer" aria-live="polite" th:text="|${storeName} answered in ${took}|"></p>
+        <p class="strip__fact" data-sync th:attr="data-other=${otherStoreName}" th:text="|Sync with ${otherStoreName}: –|"></p>
+        <p class="strip__fact" data-connector>Connector –</p>
+        <p class="strip__fact" th:if="${notice != null}" th:text="${notice}"></p>
+        <button class="control strip__details" type="button" aria-controls="toolbar" aria-expanded="false">Details</button>
+    </footer>
+</th:block>
+
+<th:block th:fragment="proof">
+    <section class="proof__group">
+        <h3 class="proof__title">Do both sides agree?</h3>
+        <p class="proof__line"><span>MySQL</span> <span class="proof__figure" data-proof="mysql">–</span></p>
+        <p class="proof__line"><span>Elasticsearch</span> <span class="proof__figure" data-proof="elasticsearch">–</span></p>
+        <p class="proof__line" data-proof="checksums">Checksums –</p>
+    </section>
+    <section class="proof__group">
+        <h3 class="proof__title">The connector</h3>
+        <p class="proof__line"><span>Memory</span> <span class="proof__figure" data-proof="memory">–</span></p>
+        <p class="proof__line"><span>Behind by</span> <span class="proof__figure" data-proof="behind">–</span></p>
+        <p class="proof__line"><span>Binary</span> <span class="proof__figure" data-proof="binary">–</span></p>
+    </section>
+</th:block>
+
+<li class="trail__step" th:fragment="crumbs(crumbs, address)" th:each="crumb : ${crumbs}"><a class="trail__link" th:href="@{${address + crumb.id}}" th:text="${format.name(crumb.name)}"></a></li>
+
+<section class="subcategories" th:fragment="subcategories(children, address)" th:unless="${children.isEmpty()}" th:with="cuts=${format.cuts(children)}">
+    <ul class="index">
+        <li class="index__item" th:each="child : ${children}" th:classappend="${cuts.get(child.id)}">
+            <a class="index__link" th:href="@{${address + child.id}}">
+                <span class="index__name" th:text="${format.name(child.name)}"></span>
+                <span class="index__count" th:text="${format.number(child.subtreeCount)}"></span>
+            </a>
+        </li>
+    </ul>
+    <details class="more" th:if="${children.size() > 6}">
+        <summary class="control"><span class="more__all" th:text="|Show all ${format.number(children.size())} subcategories|"></span><span class="more__fewer">Show fewer</span></summary>
+    </details>
+</section>
+
+<li class="card" th:fragment="card(link, path)">
+    <a class="card__title" th:href="${format.href(link.url)}" th:text="${link.title}"></a>
+    <p class="card__text" th:text="${link.description}"></p>
+    <div class="card__foot">
+        <a class="card__place" th:if="${path != null}" th:href="@{/category/{id}(id=${link.categoryId})}" th:title="${format.name(path)}"><bdi dir="ltr" th:text="${format.name(path)}"></bdi></a>
+        <p class="card__address" th:title="${link.url}" th:text="${format.address(link.url)}"></p>
+    </div>
+</li>

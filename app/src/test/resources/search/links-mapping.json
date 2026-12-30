@@ -1,0 +1,31 @@
+{
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "category": {
+        "properties": {
+          "name": { "type": "keyword" },
+          "path": { "analyzer": "english", "fields": { "keyword": { "type": "keyword" } }, "type": "text" },
+          "slug": { "type": "keyword" },
+          "top": { "type": "keyword" }
+        }
+      },
+      "category_id": { "type": "long" },
+      "description": { "analyzer": "english", "type": "text" },
+      "embedding": {
+        "dims": 384,
+        "element_type": "byte",
+        "index": true,
+        "index_options": { "ef_construction": 100, "m": 16, "type": "hnsw" },
+        "similarity": "cosine",
+        "type": "dense_vector"
+      },
+      "id": { "type": "long" },
+      "status": { "type": "keyword" },
+      "title": { "analyzer": "english", "type": "text" },
+      "updated_at": { "type": "date" },
+      "url": { "type": "keyword" }
+    }
+  },
+  "settings": { "number_of_replicas": 0, "number_of_shards": 4 }
+}

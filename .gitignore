@@ -1,0 +1,13 @@
+*.class
+*.iml
+*.log
+!app/src/test/resources/**/*.log
+.DS_Store
+.data/
+.env
+.idea/
+.vscode/
+__pycache__/
+models/
+node_modules/
+target/

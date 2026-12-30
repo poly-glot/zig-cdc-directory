@@ -1,0 +1,120 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Directory admin', ~{::.head}, ~{::.body})}">
+<head>
+    <th:block class="head">
+        <link rel="stylesheet" th:href="@{/css/browse.css}">
+        <link rel="stylesheet" th:href="@{/css/admin.css}">
+        <link rel="stylesheet" th:href="@{/css/dialog.css}">
+        <script type="module" th:src="@{/js/admin.js}"></script>
+    </th:block>
+</head>
+<body>
+    <th:block class="body">
+        <header class="bar bar--admin">
+            <p class="bar__name">Directory admin</p>
+            <div class="field">
+                <label class="field__label" for="find" aria-hidden="true">
+                    <svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-width="1.5" viewBox="0 0 20 20" width="20"><circle cx="8.5" cy="8.5" r="5.75"/><path d="M12.75 12.75 17.5 17.5"/></svg>
+                </label>
+                <input class="field__input" id="find" name="find" type="search" maxlength="200" aria-label="Find a category or link" placeholder="Find a category or link">
+            </div>
+            <button class="control" type="button" data-action="rebuild">Rebuild search index</button>
+            <a class="control" th:href="@{/}">Back to site</a>
+        </header>
+        <main class="main main--desk">
+            <nav class="tree" aria-label="Categories">
+                <ul th:replace="~{admin-parts :: tree}"></ul>
+            </nav>
+            <div class="desk" tabindex="-1">
+                <th:block th:replace="~{admin-parts :: desk}"/>
+            </div>
+        </main>
+        <dialog class="dialog" aria-labelledby="dialog-title">
+            <form class="dialog__form" method="dialog">
+                <h2 class="dialog__title" id="dialog-title"></h2>
+                <p class="dialog__note"></p>
+                <label class="dialog__field" data-field="name">
+                    <span class="dialog__label">Name</span>
+                    <input class="dialog__input" name="name" type="text" autocomplete="off" maxlength="128" required pattern=".*\S.*">
+                </label>
+                <label class="dialog__field" data-field="title">
+                    <span class="dialog__label">Title</span>
+                    <input class="dialog__input" name="title" type="text" autocomplete="off" maxlength="255" required pattern=".*\S.*">
+                </label>
+                <label class="dialog__field" data-field="url">
+                    <span class="dialog__label">URL</span>
+                    <input class="dialog__input" name="url" type="text" autocomplete="off" maxlength="512" required pattern=".*\S.*">
+                </label>
+                <label class="dialog__field" data-field="description">
+                    <span class="dialog__label">Description</span>
+                    <input class="dialog__input" name="description" type="text" autocomplete="off" maxlength="1024">
+                </label>
+                <label class="dialog__field" data-field="status">
+                    <span class="dialog__label">Status</span>
+                    <select class="dialog__input" name="status">
+                        <option value="PENDING">Pending</option>
+                        <option value="APPROVED">Approved</option>
+                        <option value="REJECTED">Rejected</option>
+                    </select>
+                </label>
+                <div class="dialog__field" data-field="category">
+                    <span class="dialog__label">Category</span>
+                    <div class="dialog__place">
+                        <span class="dialog__path"></span>
+                        <button class="text-button dialog__change" type="button" aria-label="Change category" aria-expanded="false">Change</button>
+                    </div>
+                </div>
+                <div class="dialog__field" data-field="parent">
+                    <label class="dialog__label dialog__lookup" for="parent-find"></label>
+                    <input class="dialog__input" id="parent-find" name="parentQuery" type="search" autocomplete="off" maxlength="200" placeholder="Start of a name, or a category id">
+                    <select class="dialog__input" id="parent-choices" aria-label="Matching categories" required></select>
+                </div>
+                <div class="dialog__actions">
+                    <button class="control control--dark dialog__confirm" value="confirm"></button>
+                    <button class="control" value="cancel" formnovalidate>Cancel</button>
+                </div>
+            </form>
+        </dialog>
+        <section class="toolbar" id="toolbar" aria-label="Details" tabindex="-1" hidden>
+            <div class="toolbar__outcome" hidden>
+                <h2 class="toolbar__sentence" aria-live="polite"></h2>
+                <div class="spread" aria-hidden="true">
+                    <span class="spread__row"></span>
+                    <svg class="spread__arrow" fill="none" height="12" stroke="currentColor" viewBox="0 0 64 12" width="64"><path d="M0 6.5h63M57.5 1l5.5 5.5-5.5 5.5"/></svg>
+                    <span class="spread__links"></span>
+                </div>
+            </div>
+            <div class="toolbar__rebuild" hidden>
+                <progress class="toolbar__progress" aria-label="Rebuild progress"></progress>
+                <p class="toolbar__count"></p>
+            </div>
+            <div class="timeline" hidden>
+                <ol class="timeline__trace">
+                    <li class="timeline__stage timeline__stage--committed"><span class="timeline__label">Committed in MySQL</span> <span class="timeline__time">0 ms</span></li>
+                    <li class="timeline__stage timeline__stage--read"><span class="timeline__label">Read by zig-cdc</span> <span class="timeline__time" data-stage="read">–</span></li>
+                    <li class="timeline__stage timeline__stage--acknowledged"><span class="timeline__label">Acknowledged by Elasticsearch</span> <span class="timeline__time" data-stage="acknowledged">–</span></li>
+                    <li class="timeline__stage timeline__stage--searchable"><span class="timeline__label">Searchable</span> <span class="timeline__time" data-stage="searchable">–</span></li>
+                </ol>
+            </div>
+            <div class="proof">
+                <th:block th:replace="~{site :: proof}"/>
+                <section class="proof__group proof__group--events" hidden>
+                    <h3 class="proof__title">The events</h3>
+                    <p class="proof__note">Vectors are shortened here; the connector sent them in full.</p>
+                    <div class="proof__events"></div>
+                </section>
+            </div>
+            <div class="toolbar__actions">
+                <a class="control control--light toolbar__see" th:href="@{/}" hidden>See it on the site</a>
+                <button class="control control--inverse toolbar__close" type="button">Close</button>
+            </div>
+        </section>
+        <footer class="strip strip--admin">
+            <p class="strip__answer" aria-live="polite">Nothing changed yet</p>
+            <p class="strip__fact" data-sync>Sync –</p>
+            <p class="strip__fact" data-connector>Connector –</p>
+            <button class="control strip__details" type="button" aria-controls="toolbar" aria-expanded="false">Details</button>
+        </footer>
+    </th:block>
+</body>
+</html>

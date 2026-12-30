@@ -1,0 +1,53 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${format.name(view.category.name) + ' · Directory'}, ~{::.head}, ~{::.body})}">
+<head>
+    <th:block class="head">
+        <link rel="stylesheet" th:href="@{/css/browse.css}">
+    </th:block>
+</head>
+<body>
+    <th:block class="body">
+        <header th:replace="~{site :: bar('')}"></header>
+        <main class="main main--browse">
+            <nav aria-label="Breadcrumb">
+                <ol class="trail">
+                    <li class="trail__step"><a class="trail__link" th:href="@{/}">Home</a></li>
+                    <li th:replace="~{site :: crumbs(${view.crumbs}, '/category/')}"></li>
+                </ol>
+            </nav>
+            <div class="headline">
+                <h1 class="headline__word" th:text="${format.name(view.category.name)}"></h1>
+                <p class="headline__count" th:text="${format.links(view.category.subtreeCount)}"></p>
+            </div>
+            <section th:replace="~{site :: subcategories(${view.children}, '/category/')}"></section>
+            <div class="listing" th:unless="${view.links.isEmpty()}" th:with="end=${format.listingEnd(view.category.subtreeCount, !view.children.isEmpty())}">
+                <p class="listed" th:if="${end != null}" th:text="${end}"></p>
+                <div class="group" th:each="group : ${groups}">
+                    <h2 class="group__path" th:if="${group.below != null}">
+                        <a class="group__place" th:href="@{/category/{id}(id=${group.categoryId()})}">
+                            <span class="group__parents" th:if="${group.parents() != null}" th:text="${format.name(group.parents())}"></span>
+                            <span class="group__name">
+                                <span th:text="${format.name(group.name())}"></span>
+                                <svg class="category__arrow" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-width="1.5" viewBox="0 0 8 12" width="8"><path d="m1.5 1 5 5-5 5"/></svg>
+                            </span>
+                        </a>
+                    </h2>
+                    <ul class="group__links">
+                        <th:block th:each="hit : ${group.hits}">
+                            <li th:replace="~{site :: card(${hit.link}, null)}"></li>
+                        </th:block>
+                    </ul>
+                </div>
+                <nav aria-label="Pages" th:if="${view.pages > 1}">
+                    <form class="paging" method="get" th:action="@{/category/{id}(id=${view.category.id})}">
+                        <button class="control" name="page" th:value="${view.page - 1}" th:disabled="${view.page == 1}">Previous</button>
+                        <p class="paging__page" th:text="|Page ${format.number(view.page)} of ${format.number(view.pages)}|"></p>
+                        <button class="control" name="page" th:value="${view.page + 1}" th:disabled="${view.page == view.pages}">Next</button>
+                    </form>
+                </nav>
+            </div>
+        </main>
+        <th:block th:replace="~{site :: footer}"/>
+    </th:block>
+</body>
+</html>

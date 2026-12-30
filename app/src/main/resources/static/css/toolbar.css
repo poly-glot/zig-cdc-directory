@@ -1,0 +1,234 @@
+.toolbar {
+    background: var(--black);
+    color: var(--white);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 44px;
+    padding: 44px var(--edge);
+}
+
+.toolbar:focus-visible {
+    border-radius: 0;
+    outline: none;
+}
+
+.toolbar__outcome {
+    align-items: center;
+    display: flex;
+    gap: 32px;
+    justify-content: space-between;
+}
+
+.toolbar__sentence {
+    font-size: clamp(30px, 4vw, 56px);
+    font-weight: 400;
+    letter-spacing: -0.045em;
+    line-height: 1.12;
+    max-width: 760px;
+}
+
+.spread {
+    align-items: center;
+    display: flex;
+    gap: 16px;
+}
+
+.spread__row {
+    background: var(--magenta);
+    border-radius: 50%;
+    height: 20px;
+    width: 20px;
+}
+
+.spread__links {
+    background: radial-gradient(circle, var(--code-text) 2px, transparent 2.5px) 0 0 / 7px 7px;
+    height: 196px;
+    margin-left: 4px;
+    width: 301px;
+}
+
+.toolbar__progress {
+    accent-color: var(--magenta);
+    display: block;
+    height: 16px;
+    width: 100%;
+}
+
+.toolbar__count {
+    color: var(--code-text);
+    font-family: var(--font-mono);
+    font-size: 15px;
+    margin-top: 12px;
+}
+
+.timeline__trace {
+    height: 172px;
+    position: relative;
+}
+
+.timeline__trace::before {
+    background: var(--code-text);
+    content: '';
+    height: 1px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 88px;
+}
+
+.timeline__trace::after {
+    background:
+        repeating-linear-gradient(90deg, var(--code-dim) 0 1px, transparent 1px 132px) 1px 0 / 100% 16px no-repeat,
+        repeating-linear-gradient(90deg, var(--code-dim) 0 1px, transparent 1px 13.2px) 1px 0 / 100% 7px no-repeat;
+    content: '';
+    height: 16px;
+    left: 0;
+    position: absolute;
+    right: 0;
+    top: 89px;
+}
+
+.timeline__stage {
+    display: flex;
+    flex-direction: column-reverse;
+    position: absolute;
+    top: 0;
+}
+
+.timeline__stage::before {
+    background: var(--white);
+    border-radius: 50%;
+    content: '';
+    height: 11px;
+    left: -5px;
+    position: absolute;
+    top: 83px;
+    width: 11px;
+}
+
+.timeline__label {
+    color: var(--code-text);
+    font-size: 16px;
+    line-height: 24px;
+}
+
+.timeline__time {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.04em;
+    line-height: 36px;
+}
+
+.timeline__stage--committed {
+    left: 0;
+}
+
+.timeline__stage--committed::before {
+    left: -4px;
+}
+
+.timeline__stage--read {
+    left: 14px;
+    top: 112px;
+}
+
+.timeline__stage--read::before {
+    top: -29px;
+}
+
+.timeline__stage--acknowledged {
+    left: 67.7%;
+}
+
+.timeline__stage--searchable {
+    right: 0;
+    text-align: right;
+}
+
+.timeline__stage--searchable::before {
+    left: auto;
+    right: -5px;
+}
+
+.proof {
+    display: grid;
+    gap: 40px;
+    grid-template-columns: 270px 190px minmax(0, 1fr);
+}
+
+.proof__title {
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.3;
+    margin: 0 0 14px;
+}
+
+.proof__line {
+    color: var(--code-text);
+    display: flex;
+    font-size: 16px;
+    justify-content: space-between;
+    line-height: 32px;
+}
+
+.proof__figure {
+    font-family: var(--font-mono);
+    font-size: 15px;
+}
+
+.proof__event {
+    color: var(--code-text);
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 14px;
+    line-height: 24px;
+    overflow-wrap: anywhere;
+}
+
+.proof__note {
+    color: var(--code-text);
+    font-size: 16px;
+    margin-bottom: 14px;
+}
+
+.proof__event + .proof__event {
+    margin-top: 12px;
+}
+
+.toolbar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+@media (max-width: 1099px) {
+    .timeline__trace {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        height: auto;
+    }
+
+    .timeline__trace::before,
+    .timeline__trace::after,
+    .timeline__stage::before {
+        content: none;
+    }
+
+    .timeline__stage {
+        left: auto;
+        position: static;
+        text-align: left;
+    }
+
+    .spread {
+        display: none;
+    }
+
+    .proof {
+        gap: 32px;
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

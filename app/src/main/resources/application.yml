@@ -1,0 +1,20 @@
+server:
+  port: 8300
+spring:
+  datasource:
+    password: ${MYSQL_PASSWORD:demo-pass}
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:33306}/directory
+    username: ${MYSQL_USER:demo}
+  elasticsearch:
+    uris: ${ELASTICSEARCH_URL:http://127.0.0.1:19200}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  web:
+    resources:
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /**

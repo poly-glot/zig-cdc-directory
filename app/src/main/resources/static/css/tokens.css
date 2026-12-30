@@ -1,0 +1,57 @@
+@font-face {
+    font-display: swap;
+    font-family: 'JetBrains Mono';
+    font-style: normal;
+    font-weight: 400;
+    src: url('../fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-display: swap;
+    font-family: 'Poppins';
+    font-style: normal;
+    font-weight: 300;
+    src: url('../fonts/Poppins-Light.ttf') format('truetype');
+}
+
+@font-face {
+    font-display: swap;
+    font-family: 'Poppins';
+    font-style: normal;
+    font-weight: 400;
+    src: url('../fonts/Poppins-Regular.ttf') format('truetype');
+}
+
+@font-face {
+    font-display: swap;
+    font-family: 'Poppins';
+    font-style: normal;
+    font-weight: 500;
+    src: url('../fonts/Poppins-Medium.ttf') format('truetype');
+}
+
+:root {
+    --black: #0b0b0f;
+    --body: #3a3d4a;
+    --code-dim: #6c6f7d;
+    --code-text: #e9e9ef;
+    --cover-cyan: #d6eff9;
+    --cover-grey: #e6e8f1;
+    --cover-yellow: #fff1bf;
+    --danger: #b3261e;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --font-sans: 'Poppins', 'Avenir Next', 'Segoe UI', system-ui, sans-serif;
+    --hairline: #cdd1dc;
+    --link: #0b57d0;
+    --magenta: #d1007a;
+    --measure: 1270px;
+    --muted: #7a7d8c;
+    --ok: #1a7f37;
+    --page: #eef0f6;
+    --radius-card: 16px;
+    --radius-control: 8px;
+    --rule: #dfe2ec;
+    --wait: #b26a00;
+    --white: #ffffff;
+    color-scheme: light;
+}

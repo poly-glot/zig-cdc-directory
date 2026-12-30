@@ -1,0 +1,49 @@
+3		Arts	arts	Arts	/3/	Arts	0	75
+5		Computers	computers	Computers	/5/	Computers	0	40
+6		Games	games	Games	/6/	Games	0	25
+8		Home	home	Home	/8/	Home	0	78
+9		News	news	News	/9/	News	0	40
+10		Recreation	recreation	Recreation	/10/	Recreation	0	40
+13		Science	science	Science	/13/	Science	0	40
+14		Shopping	shopping	Shopping	/14/	Shopping	0	40
+15		Society	society	Society	/15/	Society	0	40
+16		Sports	sports	Sports	/16/	Sports	0	34
+27	3	Crafts	crafts	Arts › Crafts	/3/27/	Arts	0	38
+40	3	Music	music	Arts › Music	/3/40/	Arts	0	37
+137	5	Programming	programming	Computers › Programming	/5/137/	Computers	0	40
+147	6	Board Games	board_games	Games › Board Games	/6/147/	Games	0	25
+207	8	Cooking	cooking	Home › Cooking	/8/207/	Home	0	38
+212	8	Gardening	gardening	Home › Gardening	/8/212/	Home	0	40
+240	9	Weather	weather	News › Weather	/9/240/	News	40	40
+253	10	Food	food	Recreation › Food	/10/253/	Recreation	0	40
+333	13	Technology	technology	Science › Technology	/13/333/	Science	0	40
+351	14	Home and Garden	home_and_garden	Shopping › Home and Garden	/14/351/	Shopping	0	40
+392	15	Religion and Spirituality	religion_and_spirituality	Society › Religion and Spirituality	/15/392/	Society	0	40
+456	16	Running	running	Sports › Running	/16/456/	Sports	0	34
+685	27	Paper	paper	Arts › Crafts › Paper	/3/27/685/	Arts	0	38
+858	40	Technology	technology	Arts › Music › Technology	/3/40/858/	Arts	0	37
+2054	137	Compilers	compilers	Computers › Programming › Compilers	/5/137/2054/	Computers	0	40
+2227	147	Abstract	abstract	Games › Board Games › Abstract	/6/147/2227/	Games	0	25
+2826	207	Baking and Confections	baking_and_confections	Home › Cooking › Baking and Confections	/8/207/2826/	Home	38	38
+2927	212	Plants	plants	Home › Gardening › Plants	/8/212/2927/	Home	0	40
+3211	253	Drink	drink	Recreation › Food › Drink	/10/253/3211/	Recreation	0	40
+4381	333	Structural Engineering	structural_engineering	Science › Technology › Structural Engineering	/13/333/4381/	Science	0	40
+4675	351	Kitchen and Dining	kitchen_and_dining	Shopping › Home and Garden › Kitchen and Dining	/14/351/4675/	Shopping	0	40
+5425	392	Yoga	yoga	Society › Religion and Spirituality › Yoga	/15/392/5425/	Society	0	40
+5987	456	Road Running	road_running	Sports › Running › Road Running	/16/456/5987/	Sports	0	34
+7701	685	Origami	origami	Arts › Crafts › Paper › Origami	/3/27/685/7701/	Arts	38	38
+8484	858	Amplification	amplification	Arts › Music › Technology › Amplification	/3/40/858/8484/	Arts	0	37
+14298	2054	Lexer and Parser Generators	lexer_and_parser_generators	Computers › Programming › Compilers › Lexer and Parser Generators	/5/137/2054/14298/	Computers	40	40
+15117	2227	Battle Games	battle_games	Games › Board Games › Abstract › Battle Games	/6/147/2227/15117/	Games	0	25
+18026	2927	Cacti and Succulents	cacti_and_succulents	Home › Gardening › Plants › Cacti and Succulents	/8/212/2927/18026/	Home	40	40
+18798	3211	Coffee	coffee	Recreation › Food › Drink › Coffee	/10/253/3211/18798/	Recreation	40	40
+25899	4381	Earthquake Engineering	earthquake_engineering	Science › Technology › Structural Engineering › Earthquake Engineering	/13/333/4381/25899/	Science	40	40
+26740	4675	Baking	baking	Shopping › Home and Garden › Kitchen and Dining › Baking	/14/351/4675/26740/	Shopping	40	40
+29929	5425	Paths	paths	Society › Religion and Spirituality › Yoga › Paths	/15/392/5425/29929/	Society	0	40
+31240	5987	Marathon	marathon	Sports › Running › Road Running › Marathon	/16/456/5987/31240/	Sports	0	34
+51735	8484	Guitar	guitar	Arts › Music › Technology › Amplification › Guitar	/3/40/858/8484/51735/	Arts	37	37
+58775	15117	Chess	chess	Games › Board Games › Abstract › Battle Games › Chess	/6/147/2227/15117/58775/	Games	25	25
+87663	29929	Karma	karma	Society › Religion and Spirituality › Yoga › Paths › Karma	/15/392/5425/29929/87663/	Society	0	40
+89915	31240	Events	events	Sports › Running › Road Running › Marathon › Events	/16/456/5987/31240/89915/	Sports	0	34
+171131	87663	Sahaja Yoga	sahaja_yoga	Society › Religion and Spirituality › Yoga › Paths › Karma › Sahaja Yoga	/15/392/5425/29929/87663/171131/	Society	40	40
+174215	89915	Europe	europe	Sports › Running › Road Running › Marathon › Events › Europe	/16/456/5987/31240/89915/174215/	Sports	34	34

@@ -1,0 +1,34 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Directory', ~{::.head}, ~{::.body})}">
+<head>
+    <th:block class="head">
+        <link rel="stylesheet" th:href="@{/css/browse.css}">
+        <script type="module" th:src="@{/js/home.js}"></script>
+    </th:block>
+</head>
+<body>
+    <th:block class="body">
+        <header th:replace="~{site :: bar('')}"></header>
+        <main class="main">
+            <h1 class="visually-hidden">Directory</h1>
+            <ul class="categories categories--top">
+                <li th:each="tile : ${tiles}">
+                    <div class="category">
+                        <div class="category__label">
+                            <a class="category__name" th:href="@{/category/{id}(id=${tile.category.id})}">
+                                <span th:text="${format.name(tile.category.name)}"></span>
+                                <svg class="category__arrow" aria-hidden="true" fill="none" height="12" stroke="currentColor" stroke-width="1.5" viewBox="0 0 8 12" width="8"><path d="m1.5 1 5 5-5 5"/></svg>
+                            </a>
+                            <ul class="category__examples">
+                                <li th:each="child : ${tile.examples}"><a class="category__sub" th:href="@{/category/{id}(id=${child.id})}" th:text="${format.name(child.name)}"></a></li>
+                            </ul>
+                            <span class="category__count" th:text="${format.links(tile.category.subtreeCount)}"></span>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </main>
+        <th:block th:replace="~{site :: footer}"/>
+    </th:block>
+</body>
+</html>
