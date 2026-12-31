@@ -9,14 +9,7 @@
     <link rel="stylesheet" th:href="@{/css/tokens.css}">
     <link rel="stylesheet" th:href="@{/css/shell.css}">
     <link rel="stylesheet" th:href="@{/css/toolbar.css}">
-    <script type="importmap" th:inline="javascript">
-        {"imports": {
-            "/js/actions.js": [[@{/js/actions.js}]],
-            "/js/dialog.js": [[@{/js/dialog.js}]],
-            "/js/outcome.js": [[@{/js/outcome.js}]],
-            "/js/shell.js": [[@{/js/shell.js}]]
-        }}
-    </script>
+    <script type="importmap" th:inline="javascript">{"imports": [[${@scripts.imports()}]]}</script>
     <th:block th:replace="${head}"/>
     <script type="module" th:src="@{/js/shell.js}"></script>
 </head>

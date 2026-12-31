@@ -1,7 +1,9 @@
-const lists = [...document.querySelectorAll('.category__examples')];
+import { parts } from './dom.js';
+
+const lists = parts(document, '.category__examples');
 
 function fit(list) {
-    const items = [...list.children];
+    const items = parts(list, ':scope > *');
 
     for (const item of items) {
         item.hidden = false;

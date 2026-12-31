@@ -20,6 +20,7 @@
         <onnxruntime.version>1.32.0</onnxruntime.version>
         <djl.version>0.42.0</djl.version>
         <checkstyle.version>10.21.1</checkstyle.version>
+        <playwright.version>1.64.0</playwright.version>
         <pmd.version>7.17.0</pmd.version>
     </properties>
 
@@ -88,6 +89,12 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-elasticsearch</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.microsoft.playwright</groupId>
+            <artifactId>playwright</artifactId>
+            <version>${playwright.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -3,17 +3,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "format": "prettier --write 'src/main/resources/static/**/*.{css,js}'",
-    "format:check": "prettier --check 'src/main/resources/static/**/*.{css,js}'",
-    "lint": "eslint --max-warnings 0 src/main/resources/static/js/ && stylelint 'src/main/resources/static/css/*.css'",
-    "lint:fix": "eslint src/main/resources/static/js/ --fix && stylelint 'src/main/resources/static/css/*.css' --fix"
+    "format": "prettier --write 'src/main/resources/static/**/*.{css,js}' 'src/test/js/*.js'",
+    "format:check": "prettier --check 'src/main/resources/static/**/*.{css,js}' 'src/test/js/*.js'",
+    "lint": "eslint --max-warnings 0 src/main/resources/static/js/ src/test/js/ && tsc && stylelint 'src/main/resources/static/css/*.css'",
+    "lint:fix": "eslint src/main/resources/static/js/ src/test/js/ --fix && stylelint 'src/main/resources/static/css/*.css' --fix",
+    "test": "node --test --experimental-test-coverage --test-coverage-lines=100 --test-coverage-include='src/main/resources/static/js/*.js' 'src/test/js/*.test.js'"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
     "prettier": "^3.4.0",
     "stylelint": "^16.0.0",
-    "stylelint-order": "^6.0.0"
+    "stylelint-order": "^6.0.0",
+    "typescript": "^7.1.2"
   },
   "stylelint": {
     "plugins": ["stylelint-order"],

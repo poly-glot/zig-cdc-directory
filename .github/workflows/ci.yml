@@ -42,6 +42,9 @@ jobs:
       - name: Static files lint
         run: npm ci && npm run lint && npm run format:check
 
+      - name: Script unit tests
+        run: npm test
+
       - name: Java quality gates
         run: ./mvnw -B compile pmd:check spotbugs:check
 

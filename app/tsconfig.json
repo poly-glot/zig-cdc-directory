@@ -1,0 +1,10 @@
+{
+    "compilerOptions": {
+        "checkJs": true,
+        "lib": ["es2024", "dom"],
+        "noEmit": true,
+        "noImplicitAny": false,
+        "target": "es2024"
+    },
+    "include": ["src/main/resources/static/js"]
+}

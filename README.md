@@ -24,7 +24,7 @@ flowchart LR
 - The data in `.data/full/`: `categories.tsv`, `links.tsv` and `link_vectors.bin`. It is 2.3 GB and is not in
   this repository.
 - Python 3 for the loader.
-- Java 25 and Node 22 only to work outside the containers. `sdk env` picks the Java version from `.sdkmanrc`.
+- Java 25 and Node 22.8 or later only to work outside the containers. `sdk env` picks the Java version from `.sdkmanrc`.
 
 ### The connector
 
@@ -493,7 +493,8 @@ shard and refresh settings, and reseed.
 
 ## Quality checks
 
-`./mvnw verify` is the gate for the Java code. It needs Docker for the integration tests, and the model.
+`./mvnw verify` is the gate for the Java code and for what the pages do in a browser. It needs Docker for the
+integration tests, and the model.
 From `app`:
 
 ```sh
@@ -509,12 +510,14 @@ docker run --rm -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal -v "$PWD":/
     maven:3.9-eclipse-temurin-25 ./mvnw -B clean verify
 ```
 
-The style sheets and scripts are served as they are, with no build step. Node only checks them, from `app`:
+The style sheets and scripts are served as they are, with no build step. Node only checks them, from `app`
+(run with Node 22.8, 22.24 and 24.22; 22.7 does not know the coverage option):
 
 ```sh
 npm ci
-npm run lint
+npm run lint          # ESLint, the TypeScript checker and Stylelint
 npm run format:check
+npm test              # unit tests of the scripts, with Node's own test runner
 ```
 
 The loader's tests, from the root: `python3 -m unittest discover -s load -p 'test_*.py'`.
@@ -525,7 +528,9 @@ The loader's tests, from the root: `python3 -m unittest discover -s load -p 'tes
 | PMD | static analysis; a file it cannot analyse fails the build | `app/quality/pmd-rules.xml` |
 | SpotBugs | bug patterns, effort Max, threshold Low | `app/quality/spotbugs-exclude.xml` |
 | JaCoCo | at least 90% of lines covered by both kinds of test together | `app/pom.xml` |
-| ESLint | scripts | `app/eslint.config.js` |
+| ESLint | scripts: complexity at most 6, no shadowed names, markup only through `markup()` in `dom.js` | `app/eslint.config.js` |
+| TypeScript | types in the plain scripts, checked only, with nothing generated | `app/tsconfig.json` |
+| Node's test runner | every line of the scripts that work without a page | `app/package.json` |
 | Stylelint | CSS properties in alphabetical order | `app/package.json` |
 | Prettier | format of scripts and style sheets | `app/.prettierrc` |
 
@@ -534,8 +539,29 @@ integration phase. The rest are unit tests. `StackTest` is skipped unless `./run
 brings up MySQL, Elasticsearch and the connector, then adds, renames, moves and deletes a category with a
 link, checks every figure of each report, and (with 100,000 links or fewer) rebuilds. It leaves no rows behind.
 
+A script that works without a page must have a test file of the same name in `app/src/test/js`, or `npm test`
+fails. ESLint then also refuses any use of the page in it. The import map is made on the server from the
+files in `static/js`, so a new script needs no change to a template.
+
+Tests named `*BrowserIntegrationTest` run the pages in headless Chromium with Playwright, as part of
+`./mvnw verify`. The application answers from MySQL in a container and from stand-ins for Elasticsearch and the
+connector. Chromium runs in a container too (`chromedp/headless-shell`), so nothing is installed and the
+commands above stay the same. The first run downloads that image (about 235 MB) and Playwright's driver (about
+230 MB, kept in the Maven repository). After that they add about 45 s. Playwright stays at 1.64: from 1.65 its
+driver needs `libatomic`, which the Maven image does not have.
+
+What these tests do not show:
+
+- How much of the scripts they reach. That is not measured.
+- Any browser other than Chromium.
+- Mistakes in the shape of an answer or of an action, as far as the TypeScript checker goes: parameters have no
+  types. `ScriptNamesIntegrationTest` checks instead that the server still sends every name the scripts read.
+
 Rules that are switched off or narrowed, and why:
 
+- TypeScript `noImplicitAny`: in plain JavaScript a parameter can only be typed in a comment, and this code has
+  none.
+- ESLint `no-undef` in the scripts that use the page: the TypeScript checker knows the browser's names.
 - PMD `NullAssignment`: a null figure means "not measured" here, and the screen shows it as a dash.
 - PMD `UseVarargs`: the arrays are vectors and token ids, never lists of arguments.
 - PMD `AvoidSynchronizedAtMethodLevel`: it guards against pinning virtual threads, which Java 24 ended.

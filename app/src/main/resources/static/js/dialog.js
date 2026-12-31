@@ -1,12 +1,35 @@
-const dialog = document.querySelector('.dialog');
-const form = dialog.querySelector('form');
-const lookup = form.querySelector('[data-field="parent"]');
-const change = form.querySelector('.dialog__change');
+import { field, markup, part, parts } from './dom.js';
+import { latest, readHtml } from './server.js';
 
-function show(field, isWanted) {
-    field.hidden = !isWanted;
+function findDialog() {
+    const dialog = document.querySelector('dialog');
+    const form = dialog?.querySelector('form');
 
-    for (const control of field.querySelectorAll('input, select')) {
+    if (!dialog || !form) {
+        throw new TypeError('This page has no dialog');
+    }
+
+    return { dialog, form };
+}
+
+const { dialog, form } = findDialog();
+const lookup = part(form, '[data-field="parent"]');
+const change = part(form, '.dialog__change');
+const search = field(lookup, '#parent-find');
+const choices = part(lookup, '#parent-choices');
+const unread = part(lookup, '.dialog__unread');
+
+const readChoices = latest(readHtml);
+
+let moving = '';
+
+const isControl = (element) => element instanceof HTMLInputElement || element instanceof HTMLSelectElement;
+const controls = (row) => parts(row, 'input, select').filter(isControl);
+
+function show(row, isWanted) {
+    row.hidden = !isWanted;
+
+    for (const control of controls(row)) {
         control.disabled = !isWanted;
     }
 }
@@ -21,10 +44,10 @@ function openLookup(isOpen) {
 function showFields(names, values) {
     const wanted = new Set(names);
 
-    for (const field of form.querySelectorAll('[data-field]')) {
-        show(field, wanted.has(field.dataset.field));
+    for (const row of parts(form, '[data-field]')) {
+        show(row, wanted.has(row.dataset.field));
 
-        for (const control of field.querySelectorAll('input, select')) {
+        for (const control of controls(row)) {
             if (values[control.name] !== undefined) {
                 control.value = values[control.name];
             }
@@ -32,20 +55,37 @@ function showFields(names, values) {
     }
 }
 
+function showUnread(failure) {
+    unread.textContent = failure ? `The categories could not be read. ${failure}` : '';
+}
+
+const PLAIN = {
+    danger: false,
+    lookup: { label: '', name: '' },
+    moving: () => '',
+    note: () => '',
+    prefill: () => ({}),
+};
+
 export function ask(action, current) {
+    const wanted = { ...PLAIN, ...action };
+    const values = { path: '', ...wanted.prefill(current) };
+
     form.reset();
-    form.querySelector('.dialog__title').textContent = action.title;
-    form.querySelector('.dialog__note').textContent = action.note?.(current) ?? '';
-    form.querySelector('.dialog__confirm').textContent = action.confirm;
-    form.querySelector('.dialog__confirm').classList.toggle('control--danger', Boolean(action.danger));
-    form.querySelector('.dialog__lookup').textContent = action.lookup?.label ?? '';
-    lookup.querySelector('select').name = action.lookup?.name ?? '';
+    part(form, '.dialog__title').textContent = wanted.title;
+    part(form, '.dialog__note').textContent = wanted.note(current);
+    part(form, '.dialog__confirm').textContent = wanted.confirm;
+    part(form, '.dialog__confirm').classList.toggle('control--danger', wanted.danger);
+    part(form, '.dialog__lookup').textContent = wanted.lookup.label;
+    part(form, '.dialog__path').textContent = values.path;
 
-    const values = action.prefill?.(current) ?? {};
+    moving = wanted.moving(current);
+    choices.setAttribute('name', wanted.lookup.name);
+    choices.replaceChildren();
+    showUnread(null);
 
-    form.querySelector('.dialog__path').textContent = values.path ?? '';
     openLookup(false);
-    showFields(action.fields, values);
+    showFields(wanted.fields, values);
 
     dialog.returnValue = '';
     dialog.showModal();
@@ -61,12 +101,27 @@ change.addEventListener('click', () => {
     openLookup(!isOpen);
 
     if (!isOpen) {
-        lookup.querySelector('input').focus();
+        search.focus();
+    }
+});
+
+search.addEventListener('input', async () => {
+    const query = encodeURIComponent(search.value.trim());
+    const answer = await readChoices(`/admin/parents?q=${query}&moving=${moving}`);
+
+    if (!answer) {
+        return;
+    }
+
+    showUnread(answer.failure);
+
+    if (!answer.failure) {
+        choices.replaceChildren(markup(answer.body));
     }
 });
 
 export function readValues() {
-    const entries = [...new FormData(form)].map(([key, value]) => [key, value.trim()]);
+    const entries = [...new FormData(form)].map(([key, value]) => [key, String(value).trim()]);
 
     return Object.fromEntries(entries);
 }

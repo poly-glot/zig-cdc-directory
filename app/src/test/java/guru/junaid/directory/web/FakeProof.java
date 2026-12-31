@@ -14,9 +14,9 @@ import java.util.List;
 
 class FakeProof implements Proof {
 
-    private boolean silent;
-    private boolean measured;
-    private RebuildStatus rebuild;
+    private volatile boolean silent;
+    private volatile boolean measured;
+    private volatile RebuildStatus rebuild;
 
     FakeProof() {
         reset();
@@ -38,6 +38,10 @@ class FakeProof implements Proof {
 
     void fail() {
         rebuild = new RebuildStatus(RebuildState.FAILED, false, 1, 2L, null, 3.0, null);
+    }
+
+    void advance(long done, long total) {
+        rebuild = new RebuildStatus(RebuildState.RUNNING, false, done, total, 50.0, null, null);
     }
 
     void finish() {

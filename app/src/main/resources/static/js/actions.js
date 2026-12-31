@@ -29,6 +29,7 @@ export const ACTIONS = {
         confirm: 'Save to MySQL',
         fields: ['parent'],
         lookup: { label: 'New parent', name: 'parentId' },
+        moving: ({ category }) => category,
         url: categoryUrl('move'),
         note: () => 'Every category and link under it gets a new path.',
     },

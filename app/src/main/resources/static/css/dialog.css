@@ -74,6 +74,11 @@
     display: none;
 }
 
+.dialog__unread {
+    color: var(--danger);
+    font-size: 15px;
+}
+
 .control--danger {
     background: var(--danger);
     border-color: var(--danger);
