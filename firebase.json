@@ -1,0 +1,13 @@
+{
+  "hosting": {
+    "site": "cdc-directory",
+    "public": "deploy/hosting",
+    "ignore": ["**/.*"],
+    "rewrites": [
+      {
+        "source": "**",
+        "run": { "serviceId": "cdc-directory", "region": "europe-west2" }
+      }
+    ]
+  }
+}
