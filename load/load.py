@@ -31,16 +31,19 @@ DROP_INDEXES = """
 ALTER TABLE categories DROP FOREIGN KEY categories_parent,
   DROP KEY categories_parent_name, DROP KEY categories_name, DROP KEY categories_id_path,
   DROP KEY categories_path;
-ALTER TABLE links DROP FOREIGN KEY links_category,
-  DROP KEY links_category_status, DROP KEY links_text;
+ALTER TABLE links DROP KEY links_text;
 """
+DROP_LINK_INDEX = """
+ALTER TABLE links DROP FOREIGN KEY links_category, DROP KEY links_category_status;
+"""
+LINK_INDEX = "link index"
 BUILD_INDEXES = {
     "category indexes": """
 ALTER TABLE categories ADD KEY categories_parent_name (parent_id, name), ADD KEY categories_name (name),
   ADD KEY categories_id_path (id_path), ADD UNIQUE KEY categories_path (path),
   ADD CONSTRAINT categories_parent FOREIGN KEY (parent_id) REFERENCES categories (id) ON DELETE RESTRICT;
 """,
-    "link index": """
+    LINK_INDEX: """
 ALTER TABLE links ADD KEY links_category_status (category_id, status, id),
   ADD CONSTRAINT links_category FOREIGN KEY (category_id) REFERENCES categories (id) ON DELETE CASCADE;
 """,
@@ -285,11 +288,19 @@ def holds_rows(client):
     )
 
 
+def indexes_to_drop(remote):
+    return DROP_INDEXES if remote else DROP_INDEXES + DROP_LINK_INDEX
+
+
+def indexes_to_build(remote):
+    return {name: sql for name, sql in BUILD_INDEXES.items() if not (remote and name == LINK_INDEX)}
+
+
 def recreate_tables(client):
     client.run(SCHEMA.read_text().split(";", 1)[0], database=client.catalog)
     client.run("DROP TABLE IF EXISTS links, categories, links_baseline, categories_baseline, demo_state")
     client.run(SCHEMA.read_text(), database=client.catalog)
-    client.run(DROP_INDEXES)
+    client.run(indexes_to_drop(client.remote))
 
 
 def copy_statements(table, lowest, highest):
@@ -365,7 +376,7 @@ def main():
         with timed(phases, "load categories"):
             send(client, "categories", LOAD_CATEGORIES, category_rows(categories, link_counts), infile)
 
-    for name, sql in BUILD_INDEXES.items():
+    for name, sql in indexes_to_build(client.remote).items():
         with timed(phases, name):
             client.run(sql)
 

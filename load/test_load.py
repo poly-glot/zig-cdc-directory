@@ -36,6 +36,14 @@ class LoadTest(unittest.TestCase):
         self.assertNotIn("--ssl-mode=REQUIRED", local.command)
         self.assertEqual(local.prelude, load.UNLOGGED)
 
+    def test_remote_load_never_drops_the_key_the_connector_needs(self):
+        self.assertNotIn("links_category", load.indexes_to_drop(remote=True))
+        self.assertNotIn(load.LINK_INDEX, load.indexes_to_build(remote=True))
+
+    def test_local_load_drops_the_key_and_builds_it_again(self):
+        self.assertIn("DROP FOREIGN KEY links_category", load.indexes_to_drop(remote=False))
+        self.assertIn("ADD CONSTRAINT links_category", load.indexes_to_build(remote=False)[load.LINK_INDEX])
+
     def test_batches_respect_the_byte_limit_and_keep_every_row(self):
         self.assertEqual(list(load.batches([b"aa", b"bb", b"cccccc", b"d"], 4)), [[b"aa", b"bb"], [b"cccccc"], [b"d"]])
 
