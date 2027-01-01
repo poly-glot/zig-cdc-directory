@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: zig-cdc
+  name: zig-cdc
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zig-cdc
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: zig-cdc
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - env:
+            - name: CDC_ES_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: api-key
+                  name: elasticsearch-api-key-zig-cdc
+            - name: CDC_ES_ENDPOINT
+              value: https://elasticsearch.junaid.guru
+            - name: CDC_INCLUDE
+              value: directory.categories,directory.links
+            - name: CDC_NAME
+              value: directory
+            - name: CDC_OFFSET_FILE
+              value: /state/gtid_executed
+            - name: CDC_SCHEMA_HISTORY_FILE
+              value: /state/schema_history
+            - name: CDC_SERVER_ID
+              value: "5410"
+            - name: CDC_SINK
+              value: elasticsearch
+            - name: CDC_SNAPSHOT
+              value: initial
+            - name: CDC_VIEWS_FILE
+              value: /etc/zig-cdc/views/views.txt
+            - name: MYSQL_HOST
+              value: 10.0.1.43
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: mysql-replication
+            - name: MYSQL_PORT
+              value: "3306"
+            - name: MYSQL_TLS
+              value: verify_ca
+            - name: MYSQL_TLS_CA_FILE
+              value: /etc/zig-cdc/ca/ca.pem
+            - name: MYSQL_USER
+              value: directory-cdc
+          image: ghcr.io/poly-glot/zig-cdc:029d3372bdf77dbdeb4c8bfda0bebbc95a5c3826
+          name: zig-cdc
+          resources:
+            limits:
+              memory: 64Mi
+            requests:
+              cpu: 10m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /etc/zig-cdc/ca
+              name: mysql-ca
+              readOnly: true
+            - mountPath: /etc/zig-cdc/views
+              name: views
+              readOnly: true
+            - mountPath: /state
+              name: data
+              subPath: zig-cdc
+      initContainers:
+        - command:
+            - chown
+            - "1000:1000"
+            - /state
+          image: docker.io/library/busybox:1.37
+          name: volume-permissions
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              add:
+                - CHOWN
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+            runAsNonRoot: false
+            runAsUser: 0
+          volumeMounts:
+            - mountPath: /state
+              name: data
+              subPath: zig-cdc
+      securityContext:
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: shared-data
+        - configMap:
+            name: mysql-ca
+          name: mysql-ca
+        - configMap:
+            name: zig-cdc-views
+          name: views

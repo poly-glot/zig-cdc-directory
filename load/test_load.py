@@ -24,6 +24,26 @@ class LoadTest(unittest.TestCase):
             "4\t3\tMusic\tmusic\tArts › Music\t/3/4/\tArts\t2\t2\n".encode(),
         ])
 
+    def test_remote_session_requires_tls_and_keeps_the_binary_log(self):
+        remote = load.Client({}, remote=True)
+
+        self.assertIn("--ssl-mode=REQUIRED", remote.command)
+        self.assertNotIn("sql_log_bin", remote.prelude)
+
+    def test_local_session_is_unchanged(self):
+        local = load.Client({})
+
+        self.assertNotIn("--ssl-mode=REQUIRED", local.command)
+        self.assertEqual(local.prelude, load.UNLOGGED)
+
+    def test_batches_respect_the_byte_limit_and_keep_every_row(self):
+        self.assertEqual(list(load.batches([b"aa", b"bb", b"cccccc", b"d"], 4)), [[b"aa", b"bb"], [b"cccccc"], [b"d"]])
+
+    def test_insert_statement_quotes_nulls_and_decodes_the_vector(self):
+        statement = load.insert_statement("links", [b"1\t2\tapproved\tu\ta'b\\\\\td\t\\N\n"])
+
+        self.assertIn(b"('1','2','approved','u','a\\'b\\\\','d',UNHEX(NULL))", statement)
+
 
 if __name__ == "__main__":
     unittest.main()

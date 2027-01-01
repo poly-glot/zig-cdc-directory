@@ -39,7 +39,7 @@ class ReconciliationIntegrationTest {
         STORES.seed();
         STORES.copy(ARTS, MUSIC, GUITAR, BUSINESS);
         STORES.copyLinksOf(GUITAR);
-        reconciliation = new Reconciliation(STORES.database(), new SearchCluster(STORES.url()) {
+        reconciliation = new Reconciliation(STORES.database(), new SearchCluster(STORES.url(), new SearchKey("")) {
             @Override
             JsonNode search(String index, Map<String, ?> body) {
                 asking.add(Thread.currentThread());

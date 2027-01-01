@@ -36,7 +36,7 @@ class StackTest {
     private final JdbcClient database = JdbcClient.create(connection);
     private final TransactionTemplate transaction =
             new TransactionTemplate(new DataSourceTransactionManager(connection));
-    private final SearchCluster search = new SearchCluster(System.getenv("ELASTICSEARCH_URL"));
+    private final SearchCluster search = new SearchCluster(System.getenv("ELASTICSEARCH_URL"), new SearchKey(""));
     private final ConnectorContainer container =
             new ConnectorContainer(System.getenv("DOCKER_URL"), CONNECTOR);
     private final Reconciliation reconciliation = new Reconciliation(database, search);

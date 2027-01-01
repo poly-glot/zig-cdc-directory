@@ -46,7 +46,7 @@ final class Stores implements AutoCloseable {
     }
 
     SearchCluster search() {
-        return new SearchCluster(url());
+        return new SearchCluster(url(), new SearchKey(""));
     }
 
     void seed() throws IOException {

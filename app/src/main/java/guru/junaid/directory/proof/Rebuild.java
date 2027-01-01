@@ -85,7 +85,7 @@ class Rebuild {
 
     @PostConstruct
     void resume() {
-        if (standing() == Standing.COMPLETE) {
+        if (connector.isUnmanaged() || standing() == Standing.COMPLETE) {
             status.set(IDLE);
             return;
         }

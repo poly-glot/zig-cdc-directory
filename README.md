@@ -52,7 +52,9 @@ fill the search index.
 On empty tables `run.sh` stops the connector and the application, deletes the two indices and the
 connector's saved state, runs `load/load.py` (options after `up` are passed to it), and then
 starts the connector. The loader writes with the binary log off, so it needs the MySQL root user,
-and the connector copies the rows with its snapshot, not from the binlog. The full
+and the connector copies the rows with its snapshot, not from the binlog. For a managed server
+where it is an ordinary user, pass `--remote`: it uses TLS, leaves the binary log on and changes
+no global setting. The full
 load took 321 s and the snapshot about 170 s (see Measured at full size).
 
 `links` refuses a vector that is not 384 bytes long (`CHECK`), because such a row would stop the
@@ -196,7 +198,8 @@ category name inside a link, and two errors could cancel out.
 
 The four queries run at once. At full size the check took 2.7 s.
 
-`GET /proof` answers with this check. Requests share one while it runs and for 5 s after it, and a
+`GET /proof` answers with this check. A page asks for it only when you open Details, or after a change,
+so loading a page never starts it, and the strip shows a dash until then. Requests share one while it runs and for 5 s after it, and a
 change in the admin discards it. The report of a change does not wait for the check: its sync
 figures are absent, and the page asks `/proof` for them afterwards.
 
@@ -459,6 +462,43 @@ ranks every link that holds any of them, once for the count and once for the pag
   was possible with one request at a time and is slightly likelier with eight. It has not been tested.
 - The full edge suite, and the runs on MySQL 8.0 and 9.x, were not repeated after the snapshot
   changed to several requests at once.
+
+## Running in the cloud (not yet measured)
+
+The application can run by itself, for example on Google Cloud Run, against a MySQL and an
+Elasticsearch that are somewhere else, with the connector running somewhere else too. Its image holds
+the embedding model, so it needs no volume. Build it from the root once the model is fetched:
+
+```sh
+./fetch-model.sh
+docker buildx build --platform linux/amd64 --build-context models=models -t directory app
+```
+
+| Setting | What |
+|---|---|
+| `PORT` | the port to listen on, 8300 if not set |
+| `DOCKER_URL` | set it to nothing when the application does not manage the connector |
+| `ELASTICSEARCH_URL` | the address of Elasticsearch |
+| `ELASTICSEARCH_API_KEY` | sent as `Authorization: ApiKey` when set |
+| `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` | the database, always named `directory` |
+
+With `DOCKER_URL` set to nothing the application takes the search index to be complete and answers
+from it. It cannot rebuild the index, so the admin has no button for it and `POST /admin/rebuild`
+answers 409. The connector's memory, binary size, events and the times it read and acknowledged a
+change are dashes. The searchable time is still shown, but it now sets MySQL's clock against the
+application's, which are on different machines.
+
+Elasticsearch may sleep when idle, so both clients wait 5 s to connect and 90 s for an answer.
+
+The connector does not create the indices. Create them once, before it starts:
+
+```sh
+ELASTICSEARCH_URL=https://... ELASTICSEARCH_API_KEY=... ./load/create-indices.sh
+```
+
+It creates `links` and `categories` if they are missing, with the normal refresh interval.
+
+The admin has no login. Anyone who can reach the application can change the data.
 
 ## Elasticsearch Serverless (expected, not measured)
 

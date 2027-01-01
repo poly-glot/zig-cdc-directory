@@ -109,6 +109,11 @@ class ConnectorProof implements Proof {
     }
 
     @Override
+    public boolean canRebuild() {
+        return !container.isUnmanaged();
+    }
+
+    @Override
     public RebuildStatus rebuild() {
         return rebuild.status();
     }
@@ -128,6 +133,12 @@ class ConnectorProof implements Proof {
         var sighting = sighting(expected, rebuilds);
         if (rebuild.begun() != rebuilds) {
             return unmeasured(SearchCheck.NOT_MEASURED);
+        }
+
+        if (container.isUnmanaged()) {
+            var stages = Evidence.searchAlone(change.committedAt(), sighting.at());
+
+            return new ChangeReport(null, stages, null, sighting.check(), connector());
         }
 
         var evidence = measured(() -> evidence(change.committedAt(), version));

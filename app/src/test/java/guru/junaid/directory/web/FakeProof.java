@@ -16,6 +16,7 @@ class FakeProof implements Proof {
 
     private volatile boolean silent;
     private volatile boolean measured;
+    private volatile boolean unmanaged;
     private volatile RebuildStatus rebuild;
 
     FakeProof() {
@@ -25,6 +26,7 @@ class FakeProof implements Proof {
     void reset() {
         silent = false;
         measured = false;
+        unmanaged = false;
         rebuild = new RebuildStatus(RebuildState.IDLE, true, 0, null, null, null, null);
     }
 
@@ -34,6 +36,10 @@ class FakeProof implements Proof {
 
     void measure() {
         measured = true;
+    }
+
+    void leaveTheConnectorUnmanaged() {
+        unmanaged = true;
     }
 
     void fail() {
@@ -85,6 +91,11 @@ class FakeProof implements Proof {
     @Override
     public void startRebuild() {
         rebuild = new RebuildStatus(RebuildState.RUNNING, false, 1, null, null, null, null);
+    }
+
+    @Override
+    public boolean canRebuild() {
+        return !unmanaged;
     }
 
     @Override

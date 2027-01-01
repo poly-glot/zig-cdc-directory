@@ -18,7 +18,7 @@
                 </label>
                 <input class="field__input" id="find" name="find" type="search" maxlength="200" aria-label="Find a category or link" placeholder="Find a category or link">
             </div>
-            <button class="control" type="button" data-action="rebuild">Rebuild search index</button>
+            <button class="control" type="button" data-action="rebuild" th:if="${canRebuild}">Rebuild search index</button>
             <a class="control" th:href="@{/}">Back to site</a>
         </header>
         <main class="main main--desk">

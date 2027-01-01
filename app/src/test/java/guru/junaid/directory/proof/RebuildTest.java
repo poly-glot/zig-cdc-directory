@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import guru.junaid.directory.catalog.RebuildState;
@@ -198,6 +199,18 @@ class RebuildTest {
 
         assertThat(rebuild.status().state()).isEqualTo(RebuildState.IDLE);
         verify(search).endBulkLoad("categories,links");
+    }
+
+    @Test
+    void anApplicationThatDoesNotManageTheConnectorTakesTheIndexAsItIs() {
+        when(connector.isUnmanaged()).thenReturn(true);
+
+        rebuild.resume();
+
+        assertThat(rebuild.status().state()).isEqualTo(RebuildState.IDLE);
+        assertThat(rebuild.status().indexUsable()).isTrue();
+        verify(connector, never()).state();
+        verifyNoInteractions(search);
     }
 
     @Test

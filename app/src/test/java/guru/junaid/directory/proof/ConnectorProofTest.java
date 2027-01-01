@@ -115,6 +115,40 @@ class ConnectorProofTest {
     }
 
     @Test
+    void anUnmanagedConnectorIsNeverAskedOfDockerAndSearchStillTimesTheChange() {
+        when(container.isUnmanaged()).thenReturn(true);
+        when(container.memoryBytes()).thenReturn(null);
+        when(container.binaryBytes()).thenReturn(null);
+        expect(() -> {
+            pass(Duration.ofMillis(500));
+            return true;
+        });
+
+        var report = proof.observe(DELETED);
+
+        assertThat(report.search()).isEqualTo(SearchCheck.SEEN);
+        assertThat(report.stages()).isEqualTo(new Stages(null, null, Duration.ofMillis(500)));
+        assertThat(report.events()).isNull();
+        assertThat(report.connector()).isNull();
+        assertThat(proof.canRebuild()).isFalse();
+        verify(container, never()).logs(any());
+    }
+
+    @Test
+    void anUnmanagedChangeSearchNeverShowsHasNoTime() {
+        when(container.isUnmanaged()).thenReturn(true);
+        expect(() -> {
+            pass(Duration.ofSeconds(61));
+            return false;
+        });
+
+        var report = proof.observe(DELETED);
+
+        assertThat(report.search()).isEqualTo(SearchCheck.TIMED_OUT);
+        assertThat(report.stages()).isEqualTo(UNKNOWN);
+    }
+
+    @Test
     void aChangeThatCannotBeIdentifiedIsNotMeasured() {
         when(versions.claim(any())).thenReturn(Optional.empty());
 

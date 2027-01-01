@@ -1,11 +1,13 @@
 server:
-  port: 8300
+  port: ${PORT:8300}
 spring:
   datasource:
     password: ${MYSQL_PASSWORD:demo-pass}
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:33306}/directory
     username: ${MYSQL_USER:demo}
   elasticsearch:
+    connection-timeout: 5s
+    socket-timeout: 90s
     uris: ${ELASTICSEARCH_URL:http://127.0.0.1:19200}
   jpa:
     hibernate:

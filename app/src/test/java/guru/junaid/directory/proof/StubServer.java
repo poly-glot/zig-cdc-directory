@@ -12,11 +12,13 @@ final class StubServer implements AutoCloseable {
 
     private final HttpServer server;
     private final List<String> asked = new CopyOnWriteArrayList<>();
+    private final List<String> authorizations = new CopyOnWriteArrayList<>();
 
     StubServer(String contentType, Function<URI, byte[]> answer) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             asked.add(exchange.getRequestURI().toString());
+            authorizations.add(String.valueOf(exchange.getRequestHeaders().getFirst("Authorization")));
 
             var body = answer.apply(exchange.getRequestURI());
             exchange.getResponseHeaders().add("Content-Type", contentType);
@@ -33,6 +35,10 @@ final class StubServer implements AutoCloseable {
 
     List<String> asked() {
         return asked;
+    }
+
+    List<String> authorizations() {
+        return authorizations;
     }
 
     @Override

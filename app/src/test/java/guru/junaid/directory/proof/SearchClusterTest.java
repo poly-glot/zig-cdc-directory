@@ -17,7 +17,7 @@ class SearchClusterTest {
     })
     void anAnswerFromPartOfTheIndexIsRefused(String answer) throws IOException {
         try (var server = new StubServer("application/json", uri -> answer.getBytes(StandardCharsets.UTF_8))) {
-            var search = new SearchCluster(server.url());
+            var search = new SearchCluster(server.url(), new SearchKey(""));
 
             assertThatThrownBy(() -> search.count("links", Map.of())).hasMessageContaining("only part of the index");
             assertThatThrownBy(() -> search.search("links", Map.of())).hasMessageContaining("only part of the index");

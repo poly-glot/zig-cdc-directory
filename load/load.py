@@ -20,8 +20,10 @@ VECTOR_OFFSET = 16
 VECTOR_BYTES = 384
 STATUSES = {b"0": "pending", b"1": "approved", b"2": "rejected"}
 PROGRESS_EVERY = 250_000
+BATCH_BYTES = 4 * 1024 * 1024
 
 UNLOGGED = "SET sql_log_bin = 0, foreign_key_checks = 0, unique_checks = 0;"
+LOGGED = "SET foreign_key_checks = 0, unique_checks = 0;"
 DROP_INDEXES = """
 ALTER TABLE categories DROP FOREIGN KEY categories_parent,
   DROP KEY categories_parent_name, DROP KEY categories_name, DROP KEY categories_id_path,
@@ -53,10 +55,25 @@ LOAD DATA LOCAL INFILE '/dev/stdin' INTO TABLE categories CHARACTER SET utf8mb4
 (id, parent_id, name, slug, path, id_path, top, link_count, subtree_count);
 SHOW WARNINGS LIMIT 5;
 """
+INSERTS = {
+    "links": (
+        "INSERT INTO links (id, category_id, status, url, title, description, embedding) VALUES ",
+        ("{}", "{}", "{}", "{}", "{}", "{}", "UNHEX({})"),
+    ),
+    "categories": (
+        "INSERT INTO categories (id, parent_id, name, slug, path, id_path, top, link_count, subtree_count) VALUES ",
+        ("{}",) * 9,
+    ),
+}
 
 
 class Client:
-    def __init__(self, environment):
+    def __init__(self, environment, remote=False):
+        self.remote = remote
+        self.prelude = LOGGED if remote else UNLOGGED
+        self.catalog = "information_schema" if remote else "mysql"
+        tls = ["--ssl-mode=REQUIRED"] if remote else []
+
         host = environment.get("MYSQL_HOST", "127.0.0.1")
         network = []
         if sys.platform == "linux":
@@ -67,23 +84,26 @@ class Client:
         self.environment = {**environment, "MYSQL_PWD": environment.get("MYSQL_PASSWORD", "root")}
         self.command = [
             "docker", "run", "--rm", "-i", *network, "-e", "MYSQL_PWD", "mysql:8.4",
-            "mysql", "--local-infile=1", "--default-character-set=utf8mb4", "--batch", "--skip-column-names",
+            "mysql", "--local-infile=1", "--default-character-set=utf8mb4", "--batch", "--skip-column-names", *tls,
             "--host", host,
             "--port", environment.get("MYSQL_PORT", "33306"),
             "--user", environment.get("MYSQL_USER", "root"),
         ]
 
     def run(self, sql, database="directory"):
-        command = [*self.command, "--execute", f"{UNLOGGED}\n{sql}", database]
+        command = [*self.command, "--execute", f"{self.prelude}\n{sql}", database]
         done = subprocess.run(command, env=self.environment, capture_output=True, text=True)
         if done.returncode:
             sys.exit(done.stderr.strip())
         return done.stdout.strip()
 
     def load(self, sql, rows):
-        command = [*self.command, "--execute", f"{UNLOGGED}\n{sql}", "directory"]
+        execute = [] if sql is None else ["--execute", f"{self.prelude}\n{sql}"]
+        command = [*self.command, *execute, "directory"]
         process = subprocess.Popen(command, env=self.environment, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         with contextlib.suppress(BrokenPipeError):
+            if sql is None:
+                process.stdin.write(f"{self.prelude}\n".encode())
             for row in rows:
                 process.stdin.write(row)
 
@@ -211,9 +231,49 @@ def vector_offsets(vectors):
     return dict(zip(ids, range(0, len(vectors), VECTOR_RECORD.size)))
 
 
+def batches(rows, limit=BATCH_BYTES):
+    batch, size = [], 0
+    for row in rows:
+        if batch and size + len(row) > limit:
+            yield batch
+            batch, size = [], 0
+        batch.append(row)
+        size += len(row)
+
+    if batch:
+        yield batch
+
+
+def literal(field):
+    if field == b"\\N":
+        return b"NULL"
+    return b"'" + field.replace(b"'", b"\\'") + b"'"
+
+
+def insert_statement(table, rows):
+    head, templates = INSERTS[table]
+    values = []
+    for row in rows:
+        fields = row.rstrip(b"\n").split(b"\t")
+        wrapped = (template.encode().replace(b"{}", literal(field)) for template, field in zip(templates, fields))
+        values.append(b"(" + b",".join(wrapped) + b")")
+
+    return head.encode() + b",\n".join(values) + b";\nSHOW WARNINGS LIMIT 5;\n"
+
+
+def send(client, table, sql, rows, infile):
+    if not client.remote:
+        client.load(sql, rows)
+    elif infile:
+        for batch in batches(rows):
+            client.load(sql, batch)
+    else:
+        client.load(None, (insert_statement(table, batch) for batch in batches(rows)))
+
+
 def holds_rows(client):
     tables = client.run(
-        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'directory'", database="mysql"
+        "SELECT table_name FROM information_schema.tables WHERE table_schema = 'directory'", database=client.catalog
     ).split()
     return any(
         client.run(f"SELECT EXISTS (SELECT 1 FROM {table})") == "1"
@@ -223,18 +283,22 @@ def holds_rows(client):
 
 
 def recreate_tables(client):
-    client.run(SCHEMA.read_text().split(";", 1)[0], database="mysql")
+    client.run(SCHEMA.read_text().split(";", 1)[0], database=client.catalog)
     client.run("DROP TABLE IF EXISTS links, categories")
-    client.run(SCHEMA.read_text(), database="mysql")
+    client.run(SCHEMA.read_text(), database=client.catalog)
     client.run(DROP_INDEXES)
 
 
 @contextlib.contextmanager
 def local_infile(client):
+    if client.remote:
+        yield client.run("SELECT @@GLOBAL.local_infile") == "1"
+        return
+
     previous = client.run("SELECT @@GLOBAL.local_infile")
     client.run("SET GLOBAL local_infile = 1")
     try:
-        yield
+        yield True
     finally:
         client.run(f"SET GLOBAL local_infile = {previous}")
 
@@ -243,12 +307,13 @@ def arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument("--sample", type=int, metavar="N", help="load the first N links and every category")
     parser.add_argument("--truncate", action="store_true", help="replace tables that already hold rows")
+    parser.add_argument("--remote", action="store_true", help="ordinary user over TLS, binary log on, no global settings")
     return parser.parse_args()
 
 
 def main():
     options = arguments()
-    client = Client(os.environ)
+    client = Client(os.environ, options.remote)
     if holds_rows(client) and not options.truncate:
         sys.exit("the tables hold rows; pass --truncate to replace them")
 
@@ -265,13 +330,14 @@ def main():
     with timed(phases, "create tables"):
         recreate_tables(client)
 
-    with local_infile(client):
+    with local_infile(client) as infile:
         with timed(phases, "load links"), (DATA / "links.tsv").open("rb") as links:
             lines = itertools.islice(links, options.sample)
-            client.load(LOAD_LINKS, link_rows(lines, categories, vectors, offsets, link_counts, tally))
+            rows = link_rows(lines, categories, vectors, offsets, link_counts, tally)
+            send(client, "links", LOAD_LINKS, rows, infile)
 
         with timed(phases, "load categories"):
-            client.load(LOAD_CATEGORIES, category_rows(categories, link_counts))
+            send(client, "categories", LOAD_CATEGORIES, category_rows(categories, link_counts), infile)
 
     for name, sql in BUILD_INDEXES.items():
         with timed(phases, name):

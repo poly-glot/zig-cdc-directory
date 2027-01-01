@@ -125,6 +125,10 @@ class AdminActions {
 
     @PostMapping(path = "/rebuild", consumes = APPLICATION_JSON_VALUE)
     RebuildView startRebuild() {
+        if (!proof.canRebuild()) {
+            throw new Refusal("This application does not manage the connector, so it cannot rebuild the search index.");
+        }
+
         proof.startRebuild();
 
         return rebuild();

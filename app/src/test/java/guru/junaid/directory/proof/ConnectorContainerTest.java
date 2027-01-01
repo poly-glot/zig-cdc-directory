@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -72,6 +73,20 @@ class ConnectorContainerTest {
             assertThatThrownBy(container::start).hasMessageContaining("not part of zigcdc-demo");
             assertThat(docker.asked()).containsOnly("/containers/cdc/json");
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"'', true", "'  ', true", "http://docker-proxy:2375, false"})
+    void theConnectorIsUnmanagedWithoutADockerAddress(String url, boolean unmanaged) {
+        assertThat(new ConnectorContainer(url, "cdc").isUnmanaged()).isEqualTo(unmanaged);
+    }
+
+    @Test
+    void anUnmanagedConnectorHasNoFiguresAndNothingIsAsked() {
+        var container = new ConnectorContainer("", "cdc");
+
+        assertThat(container.memoryBytes()).isNull();
+        assertThat(container.binaryBytes()).isNull();
     }
 
     private static String logs(List<String> asked, String tail) throws IOException {

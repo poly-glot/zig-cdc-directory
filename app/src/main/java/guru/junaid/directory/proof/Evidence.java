@@ -50,6 +50,12 @@ record Evidence(ConnectorLog log, List<ConnectorLog.Echo> transaction, boolean s
         return new Stages(read, acknowledged, since(committedAt, searchableAt));
     }
 
+    static Stages searchAlone(Instant committedAt, Instant searchableAt) {
+        var searchable = searchableAt == null ? null : since(committedAt, searchableAt);
+
+        return new Stages(null, null, searchable);
+    }
+
     Long documents(ChangeKind kind) {
         if (!settled || !log.unreadable().isEmpty() || !countsAreItsOwn()) {
             return null;

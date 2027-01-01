@@ -4,6 +4,7 @@ import guru.junaid.directory.catalog.Category;
 import guru.junaid.directory.catalog.Crumb;
 import guru.junaid.directory.catalog.Directory;
 import guru.junaid.directory.catalog.LinkStatus;
+import guru.junaid.directory.catalog.Proof;
 import guru.junaid.directory.catalog.SearchHit;
 import guru.junaid.directory.mysql.CategoryEntity;
 import guru.junaid.directory.mysql.CategoryRepository;
@@ -48,11 +49,13 @@ class AdminController {
     private final CategoryRepository categories;
     private final LinkRepository links;
     private final SubtreeLinks subtree;
+    private final Proof proof;
 
-    AdminController(CategoryRepository categories, LinkRepository links, SubtreeLinks subtree) {
+    AdminController(CategoryRepository categories, LinkRepository links, SubtreeLinks subtree, Proof proof) {
         this.categories = categories;
         this.links = links;
         this.subtree = subtree;
+        this.proof = proof;
     }
 
     @ModelAttribute("format")
@@ -66,6 +69,7 @@ class AdminController {
 
         model.addAttribute("nodes", tree(selected));
         model.addAttribute("desk", selected.map(entity -> desk(entity, 1)).orElse(null));
+        model.addAttribute("canRebuild", proof.canRebuild());
 
         return "admin";
     }

@@ -31,10 +31,16 @@ class ConnectorContainer {
     }
 
     private final RestClient docker;
+    private final boolean unmanaged;
 
     ConnectorContainer(@Value("${DOCKER_URL:http://127.0.0.1:2375}") String url,
                        @Value("${CONNECTOR_CONTAINER:zigcdc-demo-cdc}") String name) {
         this.docker = HttpClients.to(url + "/containers/" + name, HttpClients.READ_LIMIT);
+        this.unmanaged = url.isBlank();
+    }
+
+    boolean isUnmanaged() {
+        return unmanaged;
     }
 
     String logs(Instant since) {
@@ -48,13 +54,21 @@ class ConnectorContainer {
         return read("since=%d.%09d".formatted(since.getEpochSecond(), since.getNano()));
     }
 
-    long memoryBytes() {
+    Long memoryBytes() {
+        if (unmanaged) {
+            return null;
+        }
+
         var stats = docker.get().uri("/stats?stream=false&one-shot=true").retrieve().body(JsonNode.class);
 
         return memoryOf(stats);
     }
 
-    long binaryBytes() {
+    Long binaryBytes() {
+        if (unmanaged) {
+            return null;
+        }
+
         var headers = docker.head().uri("/archive?path=/zig-cdc").retrieve().toBodilessEntity().getHeaders();
         var stat = Base64.getDecoder().decode(headers.getFirst("X-Docker-Container-Path-Stat"));
 

@@ -5,5 +5,6 @@ public interface Proof {
     SyncCheck sync();
     ConnectorFigures connector();
     void startRebuild();
+    boolean canRebuild();
     RebuildStatus rebuild();
 }

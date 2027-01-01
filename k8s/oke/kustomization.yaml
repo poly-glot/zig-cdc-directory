@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+configMapGenerator:
+  - files:
+      - ca.pem=mysql-ca.pem
+    name: mysql-ca
+  - files:
+      - ../../views.txt
+    name: zig-cdc-views
+kind: Kustomization
+namespace: zig-cdc
+resources:
+  - deployment.yaml

@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import guru.junaid.directory.catalog.RebuildState;
 import guru.junaid.directory.catalog.SearchMode;
 import guru.junaid.directory.mysql.CatalogAdmin;
 import guru.junaid.directory.mysql.MySqlFixture;
@@ -387,6 +388,19 @@ class WebIntegrationTest {
                 .andExpect(content().string(containsString("2 results")))
                 .andExpect(content().string(containsString("MySQL has no semantic search or category counts here.")));
         mvc.perform(get("/search")).andExpect(redirectedUrl("/"));
+    }
+
+    @Test
+    void anUnmanagedConnectorOffersNoRebuildAndRefusesOne() throws Exception {
+        mvc.perform(get("/admin")).andExpect(content().string(containsString("data-action=\"rebuild\"")));
+
+        proof.leaveTheConnectorUnmanaged();
+
+        mvc.perform(get("/admin")).andExpect(content().string(not(containsString("data-action=\"rebuild\""))));
+        send("/admin/rebuild", "{}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value(containsString("does not manage the connector")));
+        assertThat(proof.rebuild().state()).isEqualTo(RebuildState.IDLE);
     }
 
     @Test

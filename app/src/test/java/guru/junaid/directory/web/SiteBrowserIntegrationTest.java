@@ -3,10 +3,12 @@ package guru.junaid.directory.web;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 
 import com.microsoft.playwright.Route;
+import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.AriaRole;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -83,12 +85,31 @@ class SiteBrowserIntegrationTest extends BrowserTest {
         assertThat(toolbar()).isVisible();
     }
 
+    @Test
+    void theSyncCheckIsAskedForOnlyWhenDetailsOpens() {
+        proof.measure();
+        var asked = sentTo("/proof");
+
+        open("/");
+        page.waitForLoadState(LoadState.NETWORKIDLE);
+
+        assertThat(page.locator("[data-sync]")).hasText("Sync with MySQL: –");
+        Assertions.assertThat(asked).isEmpty();
+
+        button("Details").click();
+
+        assertThat(page.locator("[data-sync]")).hasText("In sync with MySQL");
+        Assertions.assertThat(asked).hasSize(1);
+    }
+
     @ParameterizedTest
     @MethodSource("failures")
     void figuresThatCannotBeConfirmedAreDashes(Consumer<Route> failure) {
         proof.measure();
         open("/");
+        button("Details").click();
         assertThat(page.locator("[data-sync]")).hasText("In sync with MySQL");
+        button("Details").click();
 
         page.route("**/proof", failure);
         button("Details").click();

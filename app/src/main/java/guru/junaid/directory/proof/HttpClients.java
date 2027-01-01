@@ -14,13 +14,17 @@ final class HttpClients {
     private HttpClients() {}
 
     static RestClient to(String url, Duration readLimit) {
+        return builder(url, CONNECT_LIMIT, readLimit).build();
+    }
+
+    static RestClient.Builder builder(String url, Duration connectLimit, Duration readLimit) {
         var client = HttpClient.newBuilder()
-                .connectTimeout(CONNECT_LIMIT)
+                .connectTimeout(connectLimit)
                 .version(HttpClient.Version.HTTP_1_1)
                 .build();
         var requests = new JdkClientHttpRequestFactory(client);
         requests.setReadTimeout(readLimit);
 
-        return RestClient.builder().baseUrl(url).requestFactory(requests).build();
+        return RestClient.builder().baseUrl(url).requestFactory(requests);
     }
 }

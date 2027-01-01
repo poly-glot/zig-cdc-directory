@@ -160,5 +160,3 @@ toolbar.addEventListener('keydown', ({ key }) => {
         closeToolbar();
     }
 });
-
-refreshProof();

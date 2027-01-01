@@ -1,7 +1,9 @@
 package guru.junaid.directory.proof;
 
+import java.time.Duration;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -14,10 +16,15 @@ class SearchCluster {
     private static final String NORMAL_REFRESH = """
             {"index": {"refresh_interval": null}}""";
 
+    private static final Duration CONNECT_LIMIT = Duration.ofSeconds(5);
+    private static final Duration READ_LIMIT = Duration.ofSeconds(90);
+
     private final RestClient http;
 
-    SearchCluster(@Value("${spring.elasticsearch.uris}") String url) {
-        this.http = HttpClients.to(url, HttpClients.READ_LIMIT);
+    SearchCluster(@Value("${spring.elasticsearch.uris}") String url, SearchKey key) {
+        var builder = HttpClients.builder(url, CONNECT_LIMIT, READ_LIMIT);
+        key.authorization().ifPresent(value -> builder.defaultHeader(HttpHeaders.AUTHORIZATION, value));
+        this.http = builder.build();
     }
 
     long count(String index, Map<String, ?> query) {
