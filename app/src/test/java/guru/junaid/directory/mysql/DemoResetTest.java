@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
@@ -29,13 +30,14 @@ class DemoResetTest {
     private final AtomicReference<Instant> now = new AtomicReference<>(START);
     private final List<Runnable> background = new ArrayList<>();
     private final AtomicInteger restored = new AtomicInteger();
+    private final AtomicBoolean isRebuilding = new AtomicBoolean();
 
     @Test
     void offMeansTheDatabaseIsNeverAsked() {
         var demo = demo("");
 
         change(demo, true);
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
 
         assertThat(demo.undoneAfter()).isEmpty();
         verifyNoInteractions(baseline);
@@ -69,7 +71,7 @@ class DemoResetTest {
         change(demo, true);
 
         now.set(START.plus(HOUR).minusSeconds(1));
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
 
         assertThat(background).isEmpty();
     }
@@ -79,7 +81,7 @@ class DemoResetTest {
         var demo = ready();
 
         now.set(START.plus(HOUR));
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
 
         assertThat(background).isEmpty();
     }
@@ -90,13 +92,13 @@ class DemoResetTest {
         change(demo, true);
         now.set(START.plus(HOUR));
 
-        IntStream.range(0, 50).parallel().forEach(request -> demo.restoreIfDue(restored::incrementAndGet));
+        IntStream.range(0, 50).parallel().forEach(request -> demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet));
 
         assertThat(background).hasSize(1);
         verify(baseline, never()).restore();
 
         background.getFirst().run();
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
 
         verify(baseline).restore();
         verify(baseline).markRestored();
@@ -109,7 +111,7 @@ class DemoResetTest {
         var demo = ready();
         change(demo, true);
         now.set(START.plus(HOUR));
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
 
         assertThatThrownBy(demo::beginChange).isInstanceOf(Refusal.class).hasMessage(DemoReset.RESETTING);
 
@@ -126,15 +128,15 @@ class DemoResetTest {
         now.set(START.plus(HOUR));
         when(baseline.restore()).thenThrow(new CannotAcquireLockException("locked")).thenReturn(1L);
 
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
         background.getFirst().run();
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
 
         verify(baseline, never()).markRestored();
         assertThat(background).hasSize(1);
 
         now.set(now.get().plus(DemoReset.RETRY_AFTER));
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
         background.getLast().run();
 
         verify(baseline).markRestored();
@@ -146,9 +148,45 @@ class DemoResetTest {
         when(baseline.firstChange()).thenReturn(Optional.of(START.minus(HOUR)));
         var demo = ready();
 
-        demo.restoreIfDue(restored::incrementAndGet);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
 
         assertThat(background).hasSize(1);
+    }
+
+    @Test
+    void aRestoreThatFallsDueDuringARebuildWaitsForItsEnd() {
+        var demo = ready();
+        change(demo, true);
+        now.set(START.plus(HOUR));
+
+        isRebuilding.set(true);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
+        assertThat(background).isEmpty();
+        change(demo, true);
+
+        isRebuilding.set(false);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
+        background.getFirst().run();
+        verify(baseline).restore();
+    }
+
+    @Test
+    void aRebuildThatBeginsBeforeTheRestoreHasTheLockComesFirst() {
+        var demo = ready();
+        change(demo, true);
+        now.set(START.plus(HOUR));
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
+
+        isRebuilding.set(true);
+        background.getFirst().run();
+
+        verify(baseline, never()).restore();
+        change(demo, true);
+
+        isRebuilding.set(false);
+        demo.restoreIfDue(isRebuilding::get, restored::incrementAndGet);
+        background.getLast().run();
+        verify(baseline).restore();
     }
 
     private DemoReset ready() {

@@ -30,7 +30,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.stubbing.Answer;
 
-class RebuildTest {
+class ContainerRebuildTest {
 
     private static final Instant STARTED = Instant.parse("2026-12-29T14:18:15Z");
     private static final String COPYING =
@@ -50,7 +50,7 @@ class RebuildTest {
     @TempDir
     Path mappings;
 
-    private Rebuild rebuild;
+    private ContainerRebuild rebuild;
 
     @BeforeEach
     void aCompleteIndex() throws IOException {
@@ -63,7 +63,7 @@ class RebuildTest {
         when(search.exists(anyString())).thenReturn(true);
         when(reconciliation.check()).thenReturn(IN_SYNC);
 
-        rebuild = new Rebuild(connector, search, reconciliation, state, mappings, now::get);
+        rebuild = new ContainerRebuild(connector, search, reconciliation, state, mappings, now::get);
     }
 
     @ParameterizedTest

@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,8 +48,8 @@ public class DemoReset {
         return Optional.ofNullable(after);
     }
 
-    public void restoreIfDue(Runnable onRestored) {
-        if (!isDue() || !restoring.compareAndSet(false, true)) {
+    public void restoreIfDue(BooleanSupplier isHeldBack, Runnable onRestored) {
+        if (!isDue() || isHeldBack.getAsBoolean() || !restoring.compareAndSet(false, true)) {
             return;
         }
 
@@ -57,7 +58,7 @@ public class DemoReset {
             return;
         }
 
-        background.execute(() -> restore(onRestored));
+        background.execute(() -> restore(isHeldBack, onRestored));
     }
 
     public void beginChange() {
@@ -99,10 +100,14 @@ public class DemoReset {
         return after != null && since != null && !clock.instant().isBefore(since.plus(after));
     }
 
-    private void restore(Runnable onRestored) {
+    private void restore(BooleanSupplier isHeldBack, Runnable onRestored) {
         changes.writeLock().lock();
 
         try {
+            if (isHeldBack.getAsBoolean()) {
+                return;
+            }
+
             var started = clock.instant();
             var rows = baseline.restore();
             baseline.markRestored();

@@ -54,7 +54,8 @@ connector's saved state, runs `load/load.py` (options after `up` are passed to i
 starts the connector. The loader writes with the binary log off, so it needs the MySQL root user,
 and the connector copies the rows with its snapshot, not from the binlog. For a managed server
 where it is an ordinary user, pass `--remote`: it uses TLS, leaves the binary log on and changes
-no global setting. The full
+no global setting. It also keeps the foreign key `links_category` while it loads, because the connector
+stops when it starts and that key is missing. The full
 load took 321 s and the snapshot about 170 s (see Measured at full size).
 
 `links` refuses a vector that is not 384 bytes long (`CHECK`), because such a row would stop the
@@ -463,7 +464,7 @@ ranks every link that holds any of them, once for the count and once for the pag
 - The full edge suite, and the runs on MySQL 8.0 and 9.x, were not repeated after the snapshot
   changed to several requests at once.
 
-## Running in the cloud (not yet measured)
+## Running in the cloud
 
 The application can run by itself, for example on Google Cloud Run, against a MySQL and an
 Elasticsearch that are somewhere else, with the connector running somewhere else too. Its image holds
@@ -477,15 +478,20 @@ docker buildx build --platform linux/amd64 --build-context models=models -t dire
 | Setting | What |
 |---|---|
 | `PORT` | the port to listen on, 8300 if not set |
-| `DOCKER_URL` | set it to nothing when the application does not manage the connector |
+| `DOCKER_URL` | set it to nothing when there is no Docker to reach the connector through |
+| `KUBERNETES_URL` | the address of the Kubernetes API, when the connector runs there and the site may rebuild the index |
+| `KUBERNETES_TOKEN` | the token of the service account `cdc-directory` |
+| `KUBERNETES_CA` | the cluster's CA certificate, as PEM text |
+| `DEMO_REBUILD_INTERVAL` | the least time between two rebuilds on Kubernetes, `PT10M` if not set |
 | `ELASTICSEARCH_URL` | the address of Elasticsearch |
 | `ELASTICSEARCH_API_KEY` | sent as `Authorization: ApiKey` when set |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` | the database, always named `directory` |
 | `DEMO_RESET_AFTER` | how long after the first change the data is put back, such as `PT1H`. Unset: never |
 
-With `DOCKER_URL` set to nothing the application takes the search index to be complete and answers
-from it. It cannot rebuild the index, so the admin has no button for it and `POST /admin/rebuild`
-answers 409. The connector's memory, binary size, events and the times it read and acknowledged a
+With `DOCKER_URL` set to nothing and no `KUBERNETES_URL`, the application takes the search index to be
+complete and answers from it. It cannot rebuild the index, so the admin has no button for it and
+`POST /admin/rebuild` answers 409. With `KUBERNETES_URL` it can, see
+[Rebuilding in the cloud](#rebuilding-in-the-cloud). In both cases the connector's memory, binary size, events and the times it read and acknowledged a
 change are dashes. The searchable time is still shown, but it now sets MySQL's clock against the
 application's, which are on different machines.
 
@@ -497,7 +503,8 @@ The connector does not create the indices. Create them once, before it starts:
 ELASTICSEARCH_URL=https://... ELASTICSEARCH_API_KEY=... ./load/create-indices.sh
 ```
 
-It creates `links` and `categories` if they are missing, with the normal refresh interval.
+It creates `links` and `categories` if they are missing, with the normal refresh interval. With `--replace`
+it deletes them first.
 
 The admin has no login. Anyone who can reach the application can change the data.
 
@@ -515,6 +522,71 @@ The services, the domain and the deploy identity are declared in the `firebase-c
 workflow needs the repository secrets `WIF_PROVIDER` and `GCP_SA_EMAIL` for Google Cloud, and
 `OCI_CLI_USER`, `OCI_CLI_TENANCY`, `OCI_CLI_FINGERPRINT`, `OCI_CLI_KEY_CONTENT`, `OCI_CLI_REGION` and
 `OCI_OKE_CLUSTER_OCID` for the cluster.
+
+The manifest sets no number of replicas, so a push does not start a connector that was paused on purpose.
+
+### Rebuilding in the cloud
+
+The application does not delete or create an index, and it does not run the steps one by one. It writes one
+value and the pod does the rest, so a rebuild goes on when the visitor leaves or the application stops.
+
+1. The application writes the time of the request to `requested` in the config map `zig-cdc-rebuild`, and
+   deletes the pod `zig-cdc-0`.
+2. The StatefulSet starts a new pod once the old one has gone, so two connectors never share the saved position.
+3. Before the connector starts, the init container runs `load/start-over.sh`. If `requested` is not the value in
+   `/state/rebuild`, it deletes the saved position, replaces both indices with `create-indices.sh --replace`
+   and then writes the value to `/state/rebuild`. If it breaks off, it starts again from the beginning. After an
+   ordinary restart the two are equal, and the connector resumes.
+4. The connector copies every row. Each `GET /admin/rebuild` looks once at the config map, the pod and its log. The
+   page asks every second, so no thread has to outlive a request.
+5. When the log says the copy is done, the application runs the sync check and writes the result to `finished`. An
+   application that starts later reads it there.
+
+The init container reports the value it served in its termination message. If that is not `requested`, the
+application deletes the pod again, so a request that was written just before the application stopped is
+carried out by the next one. `kubectl apply` leaves both values alone, because the manifest does not
+mention them.
+
+| What it finds | State | Index usable |
+|---|---|---|
+| nothing requested | `idle` | yes |
+| `finished` belongs to `requested` | `done` | yes |
+| a request without a result | `running` | no |
+| the same, and a container that does not start or stay up, or an hour has passed | `failed` | no |
+| no answer from the cluster | as it was, or `failed` if it was never known | as it was, or no |
+
+`failed` becomes `done` by itself if the connector recovers. A snapshot has to end within the hour that MySQL
+keeps its binary log, or the connector cannot go on from it.
+
+Anyone can press the button. One rebuild runs at a time, and a second request joins it. The next one can
+start `DEMO_REBUILD_INTERVAL` after the last copy ended, and until then the admin says how long that is. The demo data is not
+put back during a rebuild, and no rebuild starts while it is being put back.
+
+The service account `cdc-directory` may read and patch that one config map, read and delete that one pod, and
+read its log. It cannot change what the pod runs, and it cannot read a secret.
+
+The API key of the connector, in the secret `elasticsearch-api-key-zig-cdc`, must be allowed to delete and create both indices.
+
+### Loading the data again
+
+Pause the connector, load, then ask for a rebuild as you start it again:
+
+```sh
+kubectl -n zig-cdc scale statefulset zig-cdc --replicas=0
+MYSQL_HOST=... MYSQL_PORT=3306 MYSQL_USER=... MYSQL_PASSWORD=... python3 load/load.py --remote --truncate
+kubectl -n zig-cdc patch configmap zig-cdc-rebuild --type merge \
+    -p "{\"data\":{\"requested\":\"$(date -u +%FT%TZ)\"}}"
+kubectl -n zig-cdc scale statefulset zig-cdc --replicas=1
+```
+
+The order matters. A connector that runs during the load reads every row from the binary log, which takes far
+longer than a snapshot, and one that resumes after it may find its position gone from the binary log.
+
+Measured on 1 January 2027 on a k3s cluster, a MySQL and an Elasticsearch with a 1 GB heap, all in containers on
+the machine of "Measured at full size", with 632,470 categories: 400,000 links were rebuilt in 23 s.
+
+On the cloud services the connector's own snapshot of 3,042,245 links and 632,470 categories took 702 s on the
+same day, 5,235 rows a second. A rebuild does the same copy, and no rebuild from the button has been timed there yet.
 
 ### Putting the demo data back
 

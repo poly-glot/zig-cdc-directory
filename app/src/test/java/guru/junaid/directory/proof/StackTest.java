@@ -40,7 +40,7 @@ class StackTest {
     private final ConnectorContainer container =
             new ConnectorContainer(System.getenv("DOCKER_URL"), CONNECTOR);
     private final Reconciliation reconciliation = new Reconciliation(database, search);
-    private final Rebuild rebuild = new Rebuild(container, search, reconciliation,
+    private final ContainerRebuild rebuild = new ContainerRebuild(container, search, reconciliation,
             Path.of(System.getenv("CDC_STATE_DIR")), Path.of(System.getenv("MAPPINGS_DIR")));
     private final ConnectorProof proof = new ConnectorProof(
             new RowVersions(database), new Expectations(database, search), container, reconciliation, new Telemetry(), rebuild);

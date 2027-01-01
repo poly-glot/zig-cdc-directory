@@ -2,6 +2,7 @@ package guru.junaid.directory.proof;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
+import org.springframework.boot.ssl.SslBundle;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
@@ -18,8 +19,13 @@ final class HttpClients {
     }
 
     static RestClient.Builder builder(String url, Duration connectLimit, Duration readLimit) {
+        return builder(url, connectLimit, readLimit, SslBundle.systemDefault());
+    }
+
+    static RestClient.Builder builder(String url, Duration connectLimit, Duration readLimit, SslBundle trusted) {
         var client = HttpClient.newBuilder()
                 .connectTimeout(connectLimit)
+                .sslContext(trusted.createSslContext())
                 .version(HttpClient.Version.HTTP_1_1)
                 .build();
         var requests = new JdkClientHttpRequestFactory(client);

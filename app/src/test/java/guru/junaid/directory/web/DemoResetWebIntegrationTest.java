@@ -52,7 +52,7 @@ class DemoResetWebIntegrationTest {
         mvc.perform(get("/admin"))
                 .andExpect(content().string(containsString("Changes are undone an hour after the first one.")));
 
-        verify(demo).restoreIfDue(any());
+        verify(demo).restoreIfDue(any(), any());
     }
 
     @Test
@@ -76,6 +76,14 @@ class DemoResetWebIntegrationTest {
         rename("Tunes")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("The demo data is being reset."));
+    }
+
+    @Test
+    void aRebuildIsNotAChangeToUndo() throws Exception {
+        mvc.perform(post("/admin/rebuild").contentType(APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+
+        verify(demo).beginChange();
+        verify(demo).endChange(false);
     }
 
     private ResultActions rename(String name) throws Exception {

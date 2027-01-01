@@ -85,9 +85,7 @@ class ConnectorProof implements Proof {
 
     @Override
     public SyncCheck sync() {
-        var check = currentCheck();
-
-        return check.isEmpty() ? null : check.get().join().check();
+        return currentCheck().map(check -> check.join().check()).orElse(null);
     }
 
     @Override
@@ -110,12 +108,17 @@ class ConnectorProof implements Proof {
 
     @Override
     public boolean canRebuild() {
-        return !container.isUnmanaged();
+        return rebuild.isPossible();
     }
 
     @Override
     public RebuildStatus rebuild() {
         return rebuild.status();
+    }
+
+    @Override
+    public RebuildStatus followRebuild() {
+        return rebuild.latest();
     }
 
     @Override

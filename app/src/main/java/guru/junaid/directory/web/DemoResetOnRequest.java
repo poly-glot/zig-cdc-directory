@@ -1,6 +1,7 @@
 package guru.junaid.directory.web;
 
 import guru.junaid.directory.catalog.Proof;
+import guru.junaid.directory.catalog.RebuildState;
 import guru.junaid.directory.mysql.DemoReset;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -29,7 +30,7 @@ class DemoResetOnRequest implements HandlerInterceptor, WebMvcConfigurer {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        demo.restoreIfDue(proof::discardMeasurements);
+        demo.restoreIfDue(this::isRebuilding, proof::discardMeasurements);
 
         if (isChange(request)) {
             demo.beginChange();
@@ -48,12 +49,20 @@ class DemoResetOnRequest implements HandlerInterceptor, WebMvcConfigurer {
 
         var isSuccess = exception == null && response.getStatus() / 100 == 2;
 
-        demo.endChange(isSuccess);
+        demo.endChange(isSuccess && !isRebuild(request));
+    }
+
+    private boolean isRebuilding() {
+        return proof.rebuild().state() == RebuildState.RUNNING;
     }
 
     private static boolean isChange(HttpServletRequest request) {
         var admin = request.getContextPath() + "/admin/";
 
         return "POST".equals(request.getMethod()) && request.getRequestURI().startsWith(admin);
+    }
+
+    private static boolean isRebuild(HttpServletRequest request) {
+        return request.getRequestURI().endsWith("/admin/rebuild");
     }
 }

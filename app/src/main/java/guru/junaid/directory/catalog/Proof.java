@@ -8,4 +8,5 @@ public interface Proof {
     void startRebuild();
     boolean canRebuild();
     RebuildStatus rebuild();
+    RebuildStatus followRebuild();
 }

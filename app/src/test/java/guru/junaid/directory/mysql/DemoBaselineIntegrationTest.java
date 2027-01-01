@@ -109,7 +109,7 @@ class DemoBaselineIntegrationTest extends MySqlTest {
 
         var demo = new DemoReset(baseline, "PT1H", () -> later, Runnable::run);
         var restored = new AtomicReference<>(false);
-        demo.restoreIfDue(() -> restored.set(true));
+        demo.restoreIfDue(() -> false, () -> restored.set(true));
 
         assertThat(restored).hasValue(true);
         assertThat(baseline.firstChange()).isEmpty();

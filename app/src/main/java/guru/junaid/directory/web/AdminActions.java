@@ -131,12 +131,12 @@ class AdminActions {
 
         proof.startRebuild();
 
-        return rebuild();
+        return RebuildView.of(proof.rebuild());
     }
 
     @GetMapping("/rebuild")
     RebuildView rebuild() {
-        return RebuildView.of(proof.rebuild());
+        return RebuildView.of(proof.followRebuild());
     }
 
     @ExceptionHandler

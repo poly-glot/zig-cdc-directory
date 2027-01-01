@@ -107,4 +107,9 @@ class FakeProof implements Proof {
     public RebuildStatus rebuild() {
         return rebuild;
     }
+
+    @Override
+    public RebuildStatus followRebuild() {
+        return rebuild;
+    }
 }

@@ -1,6 +1,7 @@
 server:
   port: ${PORT:8300}
 demo:
+  rebuild-interval: ${DEMO_REBUILD_INTERVAL:PT10M}
   reset-after: ${DEMO_RESET_AFTER:}
 spring:
   datasource:
