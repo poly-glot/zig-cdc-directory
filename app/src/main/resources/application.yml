@@ -1,5 +1,7 @@
 server:
   port: ${PORT:8300}
+demo:
+  reset-after: ${DEMO_RESET_AFTER:}
 spring:
   datasource:
     password: ${MYSQL_PASSWORD:demo-pass}

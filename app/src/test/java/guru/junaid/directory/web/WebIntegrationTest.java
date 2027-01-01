@@ -58,7 +58,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @AutoConfigureMockMvc
 class WebIntegrationTest {
 
-    private static final Cookie MYSQL = new Cookie("store", "mysql");
+    private static final Cookie MYSQL = new Cookie("__session", "mysql");
 
     @Autowired
     MockMvc mvc;
@@ -486,7 +486,7 @@ class WebIntegrationTest {
     @Test
     void theCategoryPageShowsSubcategoriesBeforeLinksOnBothStores() throws Exception {
         for (var store : new String[] {"mysql", "elasticsearch"}) {
-            var page = mvc.perform(get("/category/{id}", ARTS).cookie(new Cookie("store", store)))
+            var page = mvc.perform(get("/category/{id}", ARTS).cookie(new Cookie("__session", store)))
                     .andExpect(content().string(containsString("class=\"index__link\" href=\"/category/")))
                     .andReturn().getResponse().getContentAsString(UTF_8);
 

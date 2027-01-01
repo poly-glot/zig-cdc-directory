@@ -32,7 +32,7 @@ class ErrorPages implements ErrorViewResolver {
     }
 
     private static String storeCookie(HttpServletRequest request) {
-        var cookie = WebUtils.getCookie(request, "store");
+        var cookie = WebUtils.getCookie(request, "__session");
 
         return cookie == null ? null : cookie.getValue();
     }

@@ -481,6 +481,7 @@ docker buildx build --platform linux/amd64 --build-context models=models -t dire
 | `ELASTICSEARCH_URL` | the address of Elasticsearch |
 | `ELASTICSEARCH_API_KEY` | sent as `Authorization: ApiKey` when set |
 | `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` | the database, always named `directory` |
+| `DEMO_RESET_AFTER` | how long after the first change the data is put back, such as `PT1H`. Unset: never |
 
 With `DOCKER_URL` set to nothing the application takes the search index to be complete and answers
 from it. It cannot rebuild the index, so the admin has no button for it and `POST /admin/rebuild`
@@ -499,6 +500,50 @@ ELASTICSEARCH_URL=https://... ELASTICSEARCH_API_KEY=... ./load/create-indices.sh
 It creates `links` and `categories` if they are missing, with the normal refresh interval.
 
 The admin has no login. Anyone who can reach the application can change the data.
+
+Firebase Hosting in front of Cloud Run passes on one cookie only, `__session`, so that is the name of
+the cookie that holds the chosen store. Hosting also answers 504 after 60 s.
+
+### Putting the demo data back
+
+With `DEMO_RESET_AFTER` set, the data returns to a baseline that long after the first change, and the
+admin says so. Nothing happens while nothing has been changed. There is no scheduler: the first request
+after the time is up starts the restore in the background and is answered from the data as it is. Until
+the restore ends, changes are refused with "The demo data is being reset".
+
+The baseline is a copy of both tables, `categories_baseline` and `links_baseline`, with no index but
+the primary key, and `demo_state` holds the moment of the first change. The connector does not capture
+these tables. `load/load.py --remote` takes the baseline after a load, and `--baseline` does the same for
+a local load. For data that is already loaded, run this while nobody is changing it, as the application's
+own MySQL user:
+
+```sh
+MYSQL_HOST=... MYSQL_PORT=3306 MYSQL_USER=... MYSQL_PASSWORD=... python3 load/load.py --remote --baseline-only
+```
+
+It can be run again: it replaces the baseline and clears the marker. Without these tables the
+application logs one error at startup and resets nothing.
+
+The restore writes only what differs. It deletes the rows that were added, inserts the ones that are
+missing and rewrites those whose `updated_at` is not the baseline's, which every write changes, in
+transactions of at most 10,000 rows. So only those rows reach the binary log and the connector. The
+marker is cleared after the last step, so a restore that was cut off is started again by the next
+instance and finishes the work.
+
+Measured on 1 January 2027 against the full local stack (3,042,245 links, 632,470 categories, the machine
+of "Measured at full size"), one run each. Taking the baseline took 39 s. A restore takes about 20 s
+however little changed, because it compares every row.
+
+| What was undone | Rows written | Restore |
+|---|---|---|
+| A link added, edited, deleted and two rejected, a category renamed and one added | 15 | 21 s |
+| The deletion of the largest category that can be deleted, with its 1,222 links | 1,230 | 20 s |
+| A rename of Arts | 35,948 | 51 s |
+| A rename of World | 246,635 | 62 s |
+
+After a rename the connector still has to write every affected link again, so search takes longer than
+the restore to agree: 166 s longer for World. A rename of World itself held its request for 67 s, longer than Firebase Hosting
+waits: the change is made, and the page reports a failure.
 
 ## Elasticsearch Serverless (expected, not measured)
 

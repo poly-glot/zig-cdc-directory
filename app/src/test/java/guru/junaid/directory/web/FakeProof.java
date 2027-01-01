@@ -79,6 +79,11 @@ class FakeProof implements Proof {
     }
 
     @Override
+    public void discardMeasurements() {
+        measured = false;
+    }
+
+    @Override
     public SyncCheck sync() {
         return measured ? new SyncCheck(2, 2, true) : null;
     }

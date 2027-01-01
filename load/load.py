@@ -13,6 +13,9 @@ import time
 HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA = HERE.parent / "mysql" / "schema.sql"
 DATA = HERE.parent / ".data" / "full"
+BASELINE_TABLES = HERE / "baseline.sql"
+BASELINE_SWAP = HERE / "baseline_swap.sql"
+BASELINE_CHUNK = 50_000
 
 ROOT_ID = 1
 VECTOR_RECORD = struct.Struct("<4xQ504x")
@@ -284,9 +287,25 @@ def holds_rows(client):
 
 def recreate_tables(client):
     client.run(SCHEMA.read_text().split(";", 1)[0], database=client.catalog)
-    client.run("DROP TABLE IF EXISTS links, categories")
+    client.run("DROP TABLE IF EXISTS links, categories, links_baseline, categories_baseline, demo_state")
     client.run(SCHEMA.read_text(), database=client.catalog)
     client.run(DROP_INDEXES)
+
+
+def copy_statements(table, lowest, highest):
+    return [
+        f"INSERT INTO {table}_loading SELECT * FROM {table} WHERE id >= {start} AND id < {start + BASELINE_CHUNK};"
+        for start in range(lowest, highest + 1, BASELINE_CHUNK)
+    ]
+
+
+def take_baseline(client):
+    client.run(BASELINE_TABLES.read_text())
+    for table in ("categories", "links"):
+        lowest, highest = client.run(f"SELECT COALESCE(MIN(id), 0), COALESCE(MAX(id), 0) FROM {table}").split()
+        client.run("\n".join(copy_statements(table, int(lowest), int(highest))))
+
+    client.run(BASELINE_SWAP.read_text())
 
 
 @contextlib.contextmanager
@@ -308,16 +327,23 @@ def arguments():
     parser.add_argument("--sample", type=int, metavar="N", help="load the first N links and every category")
     parser.add_argument("--truncate", action="store_true", help="replace tables that already hold rows")
     parser.add_argument("--remote", action="store_true", help="ordinary user over TLS, binary log on, no global settings")
+    parser.add_argument("--baseline", action="store_true", help="keep a copy for the demo reset, always with --remote")
+    parser.add_argument("--baseline-only", action="store_true", help="load nothing, copy the tables as they are now")
     return parser.parse_args()
 
 
 def main():
     options = arguments()
     client = Client(os.environ, options.remote)
+    phases = {}
+    if options.baseline_only:
+        with timed(phases, "take the baseline"):
+            take_baseline(client)
+        return
+
     if holds_rows(client) and not options.truncate:
         sys.exit("the tables hold rows; pass --truncate to replace them")
 
-    phases = {}
     tally = collections.Counter()
     link_counts = collections.Counter()
 
@@ -342,6 +368,10 @@ def main():
     for name, sql in BUILD_INDEXES.items():
         with timed(phases, name):
             client.run(sql)
+
+    if options.baseline or options.remote:
+        with timed(phases, "take the baseline"):
+            take_baseline(client)
 
     summary(client, phases, tally)
 

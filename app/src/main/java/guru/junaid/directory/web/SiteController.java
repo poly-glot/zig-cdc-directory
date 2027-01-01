@@ -32,7 +32,7 @@ class SiteController {
     }
 
     @GetMapping("/")
-    String home(@CookieValue(name = "store", required = false) String store, Model model) {
+    String home(@CookieValue(name = "__session", required = false) String store, Model model) {
         var choice = answering.choose(store);
         var directory = choice.directory();
         var tiles = timed(directory, SiteController::tiles);
@@ -45,7 +45,7 @@ class SiteController {
 
     @GetMapping("/category/{id}")
     String category(@PathVariable long id, @RequestParam(defaultValue = "1") int page,
-                    @CookieValue(name = "store", required = false) String store, Model model) {
+                    @CookieValue(name = "__session", required = false) String store, Model model) {
         var choice = answering.choose(store);
         var directory = choice.directory();
         var found = timed(directory, answer -> answer.category(id, page));
@@ -61,7 +61,7 @@ class SiteController {
     @GetMapping("/search")
     String search(@RequestParam(defaultValue = "") String q, @RequestParam(required = false) String mode,
                   @RequestParam(required = false) String top, @RequestParam(defaultValue = "1") int page,
-                  @CookieValue(name = "store", required = false) String store, Model model) {
+                  @CookieValue(name = "__session", required = false) String store, Model model) {
         if (q.isBlank()) {
             return "redirect:/";
         }

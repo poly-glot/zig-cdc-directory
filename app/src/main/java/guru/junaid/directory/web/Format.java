@@ -123,6 +123,18 @@ public final class Format {
         return whole < 60 ? whole + " s" : whole / 60 + " min " + whole % 60 + " s";
     }
 
+    String span(Duration time) {
+        if (time.toHours() > 0 && time.equals(Duration.ofHours(time.toHours()))) {
+            return time.toHours() == 1 ? "an hour" : number(time.toHours()) + " hours";
+        }
+
+        if (time.toMinutes() > 0 && time.equals(Duration.ofMinutes(time.toMinutes()))) {
+            return time.toMinutes() == 1 ? "a minute" : number(time.toMinutes()) + " minutes";
+        }
+
+        return time.toSeconds() == 1 ? "a second" : number(time.toSeconds()) + " seconds";
+    }
+
     String searchBox(long totalLinks) {
         if (totalLinks == 0) {
             return "Search links";

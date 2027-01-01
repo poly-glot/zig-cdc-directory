@@ -391,7 +391,7 @@ public class CatalogAdmin {
         return new Refusal("That link no longer exists.");
     }
 
-    private static Instant instant(BigDecimal epochSeconds) {
+    static Instant instant(BigDecimal epochSeconds) {
         return Instant.ofEpochSecond(0, epochSeconds.movePointRight(9).longValueExact());
     }
 

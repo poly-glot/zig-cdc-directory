@@ -118,6 +118,12 @@ class ConnectorProof implements Proof {
         return rebuild.status();
     }
 
+    @Override
+    public synchronized void discardMeasurements() {
+        lastSync = null;
+        versions.forget();
+    }
+
     private ChangeReport report(Change change) {
         var rebuilds = rebuild.begun();
         if (!rebuild.status().indexUsable()) {

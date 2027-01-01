@@ -2,6 +2,7 @@ package guru.junaid.directory.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -35,5 +36,18 @@ class FormatTest {
     })
     void anAddressLeavesOutOnlyTheSchemeEveryWebPageHas(String stored, String address) {
         assertThat(format.address(stored)).isEqualTo(address);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "PT1H, an hour",
+        "PT2H, 2 hours",
+        "PT1M, a minute",
+        "PT90M, 90 minutes",
+        "PT1S, a second",
+        "PT10S, 10 seconds"
+    })
+    void aDurationIsSpokenInItsLargestWholeUnit(String duration, String spoken) {
+        assertThat(format.span(Duration.parse(duration))).isEqualTo(spoken);
     }
 }

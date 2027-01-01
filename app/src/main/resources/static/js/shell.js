@@ -3,7 +3,7 @@ import './toolbar.js';
 
 for (const button of parts(document, '.switch__option[value="mysql"], .switch__option[value="elasticsearch"]')) {
     button.addEventListener('click', () => {
-        document.cookie = `store=${button.getAttribute('value')}; max-age=31536000; path=/; samesite=lax`;
+        document.cookie = `__session=${button.getAttribute('value')}; max-age=31536000; path=/; samesite=lax`;
         location.reload();
     });
 }

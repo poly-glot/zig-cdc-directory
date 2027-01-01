@@ -88,7 +88,7 @@ class ErrorPagesIntegrationTest {
     private HttpResponse<String> open(String address, String store) throws IOException, InterruptedException {
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + address))
                 .header("Accept", "text/html")
-                .header("Cookie", "store=" + store)
+                .header("Cookie", "__session=" + store)
                 .build();
 
         try (var browser = HttpClient.newHttpClient()) {

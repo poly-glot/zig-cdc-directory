@@ -44,6 +44,13 @@ class LoadTest(unittest.TestCase):
 
         self.assertIn(b"('1','2','approved','u','a\\'b\\\\','d',UNHEX(NULL))", statement)
 
+    def test_baseline_copies_every_id_in_bounded_chunks(self):
+        statements = load.copy_statements("links", 1, load.BASELINE_CHUNK + 1)
+
+        self.assertEqual(len(statements), 2)
+        self.assertIn(f"id >= 1 AND id < {load.BASELINE_CHUNK + 1};", statements[0])
+        self.assertIn(f"id >= {load.BASELINE_CHUNK + 1} AND", statements[1])
+
 
 if __name__ == "__main__":
     unittest.main()

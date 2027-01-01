@@ -44,6 +44,10 @@ class RowVersions {
         return firstLink(change).flatMap(id -> written(LINKS, "id", id, change.committedAt()));
     }
 
+    void forget() {
+        claimed.clear();
+    }
+
     static Instant instant(BigDecimal epochSeconds) {
         return Instant.ofEpochSecond(0, epochSeconds.movePointRight(9).longValueExact());
     }

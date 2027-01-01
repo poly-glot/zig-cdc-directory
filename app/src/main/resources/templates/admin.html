@@ -21,6 +21,7 @@
             <button class="control" type="button" data-action="rebuild" th:if="${canRebuild}">Rebuild search index</button>
             <a class="control" th:href="@{/}">Back to site</a>
         </header>
+        <p class="demo-note" th:if="${undoneAfter}" th:text="|Changes are undone ${undoneAfter} after the first one.|"></p>
         <main class="main main--desk">
             <nav class="tree" aria-label="Categories">
                 <ul th:replace="~{admin-parts :: tree}"></ul>
