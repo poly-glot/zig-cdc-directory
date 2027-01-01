@@ -57,7 +57,7 @@ spec:
               value: /etc/zig-cdc/ca/ca.pem
             - name: MYSQL_USER
               value: directory-cdc
-          image: ghcr.io/poly-glot/zig-cdc:029d3372bdf77dbdeb4c8bfda0bebbc95a5c3826
+          image: ghcr.io/poly-glot/zig-cdc:0.3.1
           name: zig-cdc
           resources:
             limits:
