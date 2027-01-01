@@ -466,6 +466,8 @@ ranks every link that holds any of them, once for the count and once for the pag
 
 ## Running in the cloud
 
+[What runs where](docs/architecture.md) is a diagram of `cdc.junaid.guru` with a short explanation.
+
 The application can run by itself, for example on Google Cloud Run, against a MySQL and an
 Elasticsearch that are somewhere else, with the connector running somewhere else too. Its image holds
 the embedding model, so it needs no volume. Build it from the root once the model is fetched:

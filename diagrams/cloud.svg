@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1490" height="1342" viewBox="0 0 1490 1342" role="img" aria-label="cdc.junaid.guru: what runs where" style="background:#fff">
+<style>
+text{font-family:Helvetica,Arial,sans-serif;fill:#000;text-anchor:middle}
+.title{font-size:30px;font-weight:bold}
+.head{font-size:21px;font-weight:bold;text-anchor:start}
+.name{font-size:19px;font-weight:bold}
+.small{font-size:17px}
+.end{text-anchor:end}
+.start{text-anchor:start}
+.region{fill:#f0f0f0;stroke:#000;stroke-width:1}
+.box{fill:#fff;stroke:#000;stroke-width:2}
+.edge{fill:none;stroke:#000;stroke-width:2.5}
+.read{stroke-dasharray:9 6}
+</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="13" markerHeight="13" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z"/></marker></defs>
+<rect width="1490" height="1342" fill="#fff"/>
+<text class="title" x="745" y="46">cdc.junaid.guru: what runs where</text>
+
+<rect class="region" x="30" y="180" width="350" height="560" rx="14"/>
+<rect class="region" x="570" y="180" width="350" height="560" rx="14"/>
+<rect class="region" x="1110" y="180" width="350" height="560" rx="14"/>
+<text class="head" x="48" y="213">Google Cloud</text>
+<text class="head" x="588" y="213">Oracle Cloud:</text><text class="head" x="588" y="239">managed database</text>
+<text class="head" x="1128" y="213">Oracle Cloud:</text><text class="head" x="1128" y="239">Kubernetes cluster (OKE)</text>
+
+<rect class="box" x="80" y="78" width="250" height="54" rx="6"/>
+<text class="name" x="205" y="112">Visitor's browser</text>
+<path class="edge" d="M205 132V250" marker-end="url(#a)"/>
+
+<rect class="box" x="55" y="250" width="300" height="86" rx="6"/>
+<text class="name" x="205" y="286">Firebase Hosting</text>
+<text class="small" x="205" y="314">the address cdc.junaid.guru</text>
+<path class="edge" d="M205 336V420" marker-end="url(#a)"/>
+<text class="small start" x="218" y="384">every request</text>
+
+<rect class="box" x="55" y="420" width="300" height="116" rx="6"/>
+<text class="name" x="205" y="454">Cloud Run: the directory app</text>
+<text class="small" x="205" y="486">web pages, search, admin.</text>
+<text class="small" x="205" y="510">Writes only to MySQL</text>
+
+<rect class="box" x="595" y="420" width="300" height="116" rx="6"/>
+<text class="name" x="745" y="454">MySQL (HeatWave)</text>
+<text class="small" x="745" y="486">the source of truth: 3 million</text>
+<text class="small" x="745" y="510">links, 630,000 categories</text>
+
+<rect class="box" x="1135" y="420" width="300" height="116" rx="6"/>
+<text class="name" x="1285" y="454">zig-cdc connector</text>
+<text class="small" x="1285" y="486">one small pod,</text>
+<text class="small" x="1285" y="510">14 MiB of memory</text>
+
+<rect class="box" x="1135" y="616" width="300" height="96" rx="6"/>
+<text class="name" x="1285" y="654">Elasticsearch</text>
+<text class="small" x="1285" y="684">the search index</text>
+
+<path class="edge" d="M355 478H595" marker-start="url(#a)" marker-end="url(#a)"/>
+<text class="small" x="475" y="464">reads and writes</text>
+<path class="edge" d="M895 478H1135" marker-end="url(#a)"/>
+<text class="small" x="1015" y="464">1. every row change</text>
+<path class="edge" d="M1285 536V616" marker-end="url(#a)"/>
+<text class="small end" x="1270" y="582">2. writes documents</text>
+
+<path class="edge read" d="M205 536V776H1285V712" marker-end="url(#a)"/>
+<text class="name" x="745" y="766">reads only (search): the app never writes to Elasticsearch</text>
+
+<rect class="region" x="30" y="808" width="1430" height="270" rx="14"/>
+<text class="head" x="48" y="843">What the Rebuild button does</text>
+<rect class="box" x="50" y="866" width="315" height="156" rx="6"/>
+<rect class="box" x="410" y="866" width="315" height="156" rx="6"/>
+<rect class="box" x="770" y="866" width="315" height="156" rx="6"/>
+<rect class="box" x="1130" y="866" width="310" height="156" rx="6"/>
+<path class="edge" d="M365 944H410" marker-end="url(#a)"/>
+<path class="edge" d="M725 944H770" marker-end="url(#a)"/>
+<path class="edge" d="M1085 944H1130" marker-end="url(#a)"/>
+<text class="name" x="207" y="896">1</text>
+<text class="small" x="207" y="934">A visitor presses Rebuild</text>
+<text class="small" x="207" y="958">in the admin</text>
+<text class="name" x="567" y="896">2</text>
+<text class="small" x="567" y="934">The app asks the cluster to</text>
+<text class="small" x="567" y="958">restart the connector with</text>
+<text class="small" x="567" y="982">a 'start over' note</text>
+<text class="name" x="927" y="896">3</text>
+<text class="small" x="927" y="934">The connector starts, empties</text>
+<text class="small" x="927" y="958">the search index and</text>
+<text class="small" x="927" y="982">forgets where it was</text>
+<text class="name" x="1285" y="896">4</text>
+<text class="small" x="1285" y="934">It copies every row from</text>
+<text class="small" x="1285" y="958">MySQL again (about 12</text>
+<text class="small" x="1285" y="982">minutes), then goes back</text>
+<text class="small" x="1285" y="1006">to following changes</text>
+<text class="small" x="745" y="1057">On the cluster, the app may only leave that note, restart that one pod and read its log.</text>
+
+<rect class="region" x="30" y="1102" width="1430" height="220" rx="14"/>
+<text class="head" x="48" y="1137">How it gets deployed</text>
+<g transform="translate(120 0)">
+<rect class="box" x="130" y="1196" width="270" height="56" rx="6"/>
+<text class="name" x="265" y="1231">GitHub: push to main</text>
+<rect class="box" x="760" y="1148" width="360" height="56" rx="6"/>
+<text class="name" x="940" y="1183">Cloud Run app and Hosting</text>
+<rect class="box" x="760" y="1244" width="360" height="56" rx="6"/>
+<text class="name" x="940" y="1279">Connector on the cluster</text>
+<path class="edge" d="M400 1224H640M640 1176V1272"/>
+<path class="edge" d="M640 1176H760" marker-end="url(#a)"/>
+<path class="edge" d="M640 1272H760" marker-end="url(#a)"/>
+<text class="small" x="520" y="1210">GitHub Actions</text></g>
+</svg>
