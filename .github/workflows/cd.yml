@@ -1,0 +1,110 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  cancel-in-progress: false
+  group: cd-${{ github.ref }}
+
+env:
+  AR_REPO: europe-west2-docker.pkg.dev/firebase-cloud-491613/firebase-cloud
+  GCP_PROJECT_ID: firebase-cloud-491613
+  GCP_REGION: europe-west2
+  SERVICE: cdc-directory
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI Gate
+    uses: ./.github/workflows/ci.yml
+
+  deploy-app:
+    if: github.ref == 'refs/heads/main'
+    name: Deploy the application
+    needs: ci
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          service_account: ${{ secrets.GCP_SA_EMAIL }}
+          workload_identity_provider: ${{ secrets.WIF_PROVIDER }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
+
+      - uses: docker/setup-buildx-action@v3
+
+      - id: model
+        uses: actions/cache@v4
+        with:
+          key: model-${{ hashFiles('fetch-model.sh') }}
+          path: models
+
+      - if: steps.model.outputs.cache-hit != 'true'
+        name: Fetch the embedding model
+        run: ./fetch-model.sh
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          build-contexts: models=models
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          context: app
+          platforms: linux/amd64
+          push: true
+          tags: ${{ env.AR_REPO }}/${{ env.SERVICE }}:${{ github.sha }}
+
+      - name: Deploy to Cloud Run
+        run: |
+          gcloud run deploy "$SERVICE" \
+            --image "$AR_REPO/$SERVICE:$GITHUB_SHA" \
+            --project "$GCP_PROJECT_ID" \
+            --quiet \
+            --region "$GCP_REGION"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Firebase CLI
+        run: npm install -g firebase-tools
+
+      - name: Deploy to Firebase Hosting
+        run: firebase deploy --only "hosting:$SERVICE" --project "$GCP_PROJECT_ID" --non-interactive
+
+  deploy-connector:
+    env:
+      OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+      OCI_CLI_REGION: ${{ secrets.OCI_CLI_REGION }}
+      OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+      OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+    if: github.ref == 'refs/heads/main'
+    name: Deploy the connector
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oracle-actions/configure-kubectl-oke@v1.5.0
+        with:
+          cluster: ${{ secrets.OCI_OKE_CLUSTER_OCID }}
+
+      - name: Apply the manifests
+        run: kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/oke | kubectl apply -f -
+
+      - name: Wait for the rollout
+        run: kubectl -n zig-cdc rollout status deployment/zig-cdc --timeout=5m

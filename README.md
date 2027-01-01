@@ -504,6 +504,18 @@ The admin has no login. Anyone who can reach the application can change the data
 Firebase Hosting in front of Cloud Run passes on one cookie only, `__session`, so that is the name of
 the cookie that holds the chosen store. Hosting also answers 504 after 60 s.
 
+### How it is deployed
+
+A push to `main` runs the CI jobs and, when they pass, `.github/workflows/cd.yml` deploys. It builds the
+image, tags it with the commit, and puts it on Cloud Run. It then releases Firebase Hosting, which serves
+`cdc.junaid.guru`. It applies `k8s/oke`, with `views.txt`, to the Kubernetes cluster where the connector
+runs. A pull request runs the CI jobs only.
+
+The services, the domain and the deploy identity are declared in the `firebase-cloud` repository. The
+workflow needs the repository secrets `WIF_PROVIDER` and `GCP_SA_EMAIL` for Google Cloud, and
+`OCI_CLI_USER`, `OCI_CLI_TENANCY`, `OCI_CLI_FINGERPRINT`, `OCI_CLI_KEY_CONTENT`, `OCI_CLI_REGION` and
+`OCI_OKE_CLUSTER_OCID` for the cluster.
+
 ### Putting the demo data back
 
 With `DEMO_RESET_AFTER` set, the data returns to a baseline that long after the first change, and the
