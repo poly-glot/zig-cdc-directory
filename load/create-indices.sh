@@ -10,14 +10,28 @@ newline='
 
 ask() {
     printf 'Authorization: ApiKey %s\n' "$ELASTICSEARCH_API_KEY" |
-        curl -sS --connect-timeout 5 --max-time 90 -H @- -w '\n%{http_code}' "$@"
+        curl -sS --connect-timeout 5 --max-time 90 --retry 5 -H @- -w '\n%{http_code}' "$@"
 }
 
 status_of() {
     printf '%s' "${1##*"$newline"}"
 }
 
+delete() {
+    answer="$(ask -X DELETE "${ELASTICSEARCH_URL%/}/$1?ignore_unavailable=true")"
+    if [ "$(status_of "$answer")" != 200 ]; then
+        echo "DELETE /$1 failed: $answer" >&2
+        exit 1
+    fi
+
+    echo "$1 deleted"
+}
+
 for index in categories links; do
+    if [ "${1:-}" = --replace ]; then
+        delete "$index"
+    fi
+
     found="$(ask -I "${ELASTICSEARCH_URL%/}/$index")" || true
     if [ "$(status_of "$found")" = 200 ]; then
         echo "$index is there"

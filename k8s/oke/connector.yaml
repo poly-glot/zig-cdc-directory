@@ -1,16 +1,15 @@
 apiVersion: apps/v1
-kind: Deployment
+kind: StatefulSet
 metadata:
   labels:
     app: zig-cdc
   name: zig-cdc
 spec:
-  replicas: 1
+  podManagementPolicy: Parallel
   selector:
     matchLabels:
       app: zig-cdc
-  strategy:
-    type: Recreate
+  serviceName: zig-cdc
   template:
     metadata:
       labels:
@@ -102,6 +101,45 @@ spec:
             - mountPath: /state
               name: data
               subPath: zig-cdc
+        - command:
+            - sh
+            - /rebuild/load/start-over.sh
+          env:
+            - name: ELASTICSEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: api-key
+                  name: elasticsearch-api-key-zig-cdc
+            - name: ELASTICSEARCH_URL
+              value: https://elasticsearch.junaid.guru
+            - name: REBUILD
+              valueFrom:
+                configMapKeyRef:
+                  key: requested
+                  name: zig-cdc-rebuild
+                  optional: true
+            - name: REBUILD_RECORD
+              value: /dev/termination-log
+            - name: STATE_DIR
+              value: /state
+          image: docker.io/curlimages/curl:8.17.0
+          name: start-over
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /rebuild/elasticsearch
+              name: mappings
+              readOnly: true
+            - mountPath: /rebuild/load
+              name: scripts
+              readOnly: true
+            - mountPath: /state
+              name: data
+              subPath: zig-cdc
       securityContext:
         runAsGroup: 1000
         runAsNonRoot: true
@@ -113,8 +151,14 @@ spec:
           persistentVolumeClaim:
             claimName: shared-data
         - configMap:
+            name: zig-cdc-mappings
+          name: mappings
+        - configMap:
             name: mysql-ca
           name: mysql-ca
+        - configMap:
+            name: zig-cdc-scripts
+          name: scripts
         - configMap:
             name: zig-cdc-views
           name: views

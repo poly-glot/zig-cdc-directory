@@ -103,8 +103,11 @@ jobs:
         with:
           cluster: ${{ secrets.OCI_OKE_CLUSTER_OCID }}
 
+      - name: Remove the Deployment that the StatefulSet replaces
+        run: kubectl -n zig-cdc delete deployment zig-cdc --cascade=foreground --ignore-not-found
+
       - name: Apply the manifests
         run: kubectl kustomize --load-restrictor LoadRestrictionsNone k8s/oke | kubectl apply -f -
 
       - name: Wait for the rollout
-        run: kubectl -n zig-cdc rollout status deployment/zig-cdc --timeout=5m
+        run: kubectl -n zig-cdc rollout status statefulset/zig-cdc --timeout=5m

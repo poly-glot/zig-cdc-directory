@@ -4,9 +4,18 @@ configMapGenerator:
       - ca.pem=mysql-ca.pem
     name: mysql-ca
   - files:
+      - ../../elasticsearch/categories.json
+      - ../../elasticsearch/links.json
+    name: zig-cdc-mappings
+  - files:
+      - ../../load/create-indices.sh
+      - ../../load/start-over.sh
+    name: zig-cdc-scripts
+  - files:
       - ../../views.txt
     name: zig-cdc-views
 kind: Kustomization
 namespace: zig-cdc
 resources:
-  - deployment.yaml
+  - connector.yaml
+  - rebuild.yaml
