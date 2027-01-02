@@ -104,6 +104,13 @@ class WebIntegrationTest {
     }
 
     @Test
+    void everyCrawlerIsToldToStayOut() throws Exception {
+        mvc.perform(get("/robots.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("User-agent: *\nDisallow: /\n"));
+    }
+
+    @Test
     void underscoresInCategoryNamesShowAsSpacesOnMySql() throws Exception {
         send("/admin/categories/2/rename", "{\"name\":\"Folk_Music\"}").andExpect(status().isOk());
 
