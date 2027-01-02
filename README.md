@@ -513,6 +513,10 @@ The admin has no login. Anyone who can reach the application can change the data
 Firebase Hosting in front of Cloud Run passes on one cookie only, `__session`, so that is the name of
 the cookie that holds the chosen store. Hosting also answers 504 after 60 s.
 
+`robots.txt` disallows every path for every crawler, search engines and AI bots alike. Crawler traffic on Cloud
+Run ran up the bill, so search and AI indexing were given up on 2 Jan 2027. Firebase Hosting serves the file from
+`deploy/hosting`, so a request for it does not wake Cloud Run.
+
 ### How it is deployed
 
 A push to `main` runs the CI jobs and, when they pass, `.github/workflows/cd.yml` deploys. It builds the
