@@ -11,6 +11,10 @@ zig-cdc connector and Elasticsearch run on a Kubernetes cluster (OKE), also on O
 The application reads and writes MySQL. It reads Elasticsearch to search and never writes a document there. The
 connector receives every change to a link or a category from MySQL and writes the documents to Elasticsearch.
 
+The application also runs on the cluster, as `cdc-oci.junaid.guru`, on the same MySQL and Elasticsearch. It sleeps
+there when nobody uses it. The diagram shows `cdc.junaid.guru` only. [Moving to the cluster](move-to-oke.md) says how
+that address follows.
+
 ## What the Rebuild button does
 
 1. A visitor presses Rebuild in the admin.
@@ -28,5 +32,5 @@ one measured run. A rebuild does the same copy. No rebuild from the button has b
 
 ## Deployment
 
-A push to `main` runs GitHub Actions, which deploys the application and Hosting, and applies the connector to the
-cluster. See [How it is deployed](../README.md#how-it-is-deployed).
+A push to `main` runs GitHub Actions, which deploys the application and Hosting, and applies the connector and the
+second copy of the application to the cluster. See [How it is deployed](../README.md#how-it-is-deployed).

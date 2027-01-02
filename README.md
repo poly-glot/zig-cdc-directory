@@ -483,6 +483,7 @@ docker buildx build --platform linux/amd64 --build-context models=models -t dire
 | `DOCKER_URL` | set it to nothing when there is no Docker to reach the connector through |
 | `KUBERNETES_URL` | the address of the Kubernetes API, when the connector runs there and the site may rebuild the index |
 | `KUBERNETES_TOKEN` | the token of the service account `cdc-directory` |
+| `KUBERNETES_TOKEN_FILE` | a file with that token, used instead of `KUBERNETES_TOKEN` and read again for every request, because the cluster renews the token it gives a pod |
 | `KUBERNETES_CA` | the cluster's CA certificate, as PEM text |
 | `DEMO_REBUILD_INTERVAL` | the least time between two rebuilds on Kubernetes, `PT10M` if not set |
 | `ELASTICSEARCH_URL` | the address of Elasticsearch |
@@ -515,7 +516,8 @@ the cookie that holds the chosen store. Hosting also answers 504 after 60 s.
 
 `robots.txt` disallows every path for every crawler, search engines and AI bots alike. Crawler traffic on Cloud
 Run ran up the bill, so search and AI indexing were given up on 2 Jan 2027. Firebase Hosting serves the file from
-`deploy/hosting`, so a request for it does not wake Cloud Run.
+`deploy/hosting`, so a request for it does not wake Cloud Run. The application serves the same file, for an
+address without Hosting in front of it.
 
 ### How it is deployed
 
@@ -530,6 +532,57 @@ workflow needs the repository secrets `WIF_PROVIDER` and `GCP_SA_EMAIL` for Goog
 `OCI_OKE_CLUSTER_OCID` for the cluster.
 
 The manifest sets no number of replicas, so a push does not start a connector that was paused on purpose.
+
+### On the Kubernetes cluster
+
+Since January 2027 the application also runs on the cluster, as `cdc-oci.junaid.guru`, beside Cloud Run and on
+the same database and index. [Moving to the cluster](docs/move-to-oke.md) has the plan for `cdc.junaid.guru`.
+
+A push to `main` builds the image for arm64, puts it on `ghcr.io/poly-glot/zig-cdc-directory` under the commit
+and `main`, and applies `k8s/oke/web`. The libraries that run the embedding model, ONNX Runtime and the
+Hugging Face tokenizer, bring native code for arm64 and for amd64.
+
+It has a namespace of its own, `cdc-directory`, because it sleeps and the connector must not. The shared
+component `scale-to-zero` of `poly-glot/personal-cloud` stops it five minutes after the last request, and the
+next request starts it. The component is pinned to a commit in `k8s/oke/web/kustomization.yaml`. That repository
+is public, so the deploy job needs no credentials for it.
+
+| Secret in `cdc-directory` | Key | What |
+|---|---|---|
+| `elasticsearch-api-key-cdc-directory` | `api-key` | the key that Cloud Run uses |
+| `mysql-cdc-directory` | `password` | the password of the MySQL user `cdc-directory` |
+
+Both are created by hand, once, and neither command prints a value:
+
+```sh
+kubectl apply -f k8s/oke/web/namespace.yaml
+gcloud secrets versions access latest --secret=cdc-directory-es-api-key --project=firebase-cloud-491613 |
+    kubectl -n cdc-directory create secret generic elasticsearch-api-key-cdc-directory --from-file=api-key=/dev/stdin
+gcloud secrets versions access latest --secret=cdc-directory-db-pass --project=firebase-cloud-491613 |
+    kubectl -n cdc-directory create secret generic mysql-cdc-directory --from-file=password=/dev/stdin
+```
+
+To rebuild the index, the pod uses the token of its own service account. The role binding `cdc-directory-web` gives
+that account the role described in [Rebuilding in the cloud](#rebuilding-in-the-cloud).
+
+Measured on 2 January 2027 with the arm64 image, on a k3s cluster with the Traefik and Sablier of the real one, 458
+links and a stand-in that delays Elasticsearch's first answer by 32 s, all on the machine of "Measured at full
+size". Not yet timed on the real cluster, whose processor is slower.
+
+| Measurement | Result |
+|---|---|
+| Start, 1 processor / 2 processors, three runs each | 8.9 to 13.5 s / 4.4 to 8.4 s |
+| Start on Cloud Run, 15 starts, for comparison | 7.8 to 11.5 s |
+| Memory after the start / after 2,100 requests, 50 at a time | 389 to 464 MiB / 618 MiB |
+| First page, application asleep, Elasticsearch awake | 9.5 and 11.8 s |
+| First page, both asleep | 41.6 to 43.5 s, and 48.1 s with 1 processor |
+| First page, both asleep, MySQL chosen | 8.9 s |
+| 30 first requests at once, application asleep, Elasticsearch awake | 30 answered 200 |
+| 30 requests at once, Elasticsearch asleep | 10 answered 200, 20 answered 500 |
+
+A page that needs Elasticsearch waits for it and is then complete. The two waits follow each other, and each has its
+own limit of 55 s. The last row has nothing to do with where the application runs: its Elasticsearch client opens
+at most ten connections, and a request that waits 30 s for one of them gives up.
 
 ### Rebuilding in the cloud
 

@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+  name: cdc-directory-oci
+  namespace: cdc-directory
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: cdc-oci.junaid.guru
+      http:
+        paths:
+          - backend:
+              service:
+                name: cdc-directory
+                port:
+                  number: 80
+            path: /
+            pathType: Prefix
+  tls:
+    - hosts:
+        - cdc-oci.junaid.guru
