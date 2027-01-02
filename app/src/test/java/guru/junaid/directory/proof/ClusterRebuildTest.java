@@ -12,6 +12,8 @@ import guru.junaid.directory.catalog.RebuildStatus;
 import guru.junaid.directory.catalog.SyncCheck;
 import guru.junaid.directory.mysql.Refusal;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.Executors;
@@ -20,6 +22,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -247,13 +250,24 @@ class ClusterRebuildTest {
 
     @Test
     void aWrongTokenIsRefused() {
-        var stranger = new ConnectorPod(cluster.url(), "another", "");
+        var stranger = new ConnectorPod(cluster.url(), "another", "", "");
 
         assertThatThrownBy(stranger::order).hasMessageContaining("401");
     }
 
+    @Test
+    void aTokenThatTheClusterRenewsIsReadAgain(@TempDir Path folder) throws IOException {
+        var token = Files.writeString(folder.resolve("token"), "expired");
+        var connector = new ConnectorPod(cluster.url(), "", token.toString(), "");
+        assertThatThrownBy(connector::order).hasMessageContaining("401");
+
+        Files.writeString(token, FakeKubernetes.TOKEN);
+
+        assertThat(connector.order().requested()).isNull();
+    }
+
     private ClusterRebuild freshInstance() {
-        return new ClusterRebuild(new ConnectorPod(cluster.url(), FakeKubernetes.TOKEN + "\n", ""), reconciliation, INTERVAL, now::get);
+        return new ClusterRebuild(new ConnectorPod(cluster.url(), FakeKubernetes.TOKEN + "\n", "", ""), reconciliation, INTERVAL, now::get);
     }
 
     private void finishOne() {
