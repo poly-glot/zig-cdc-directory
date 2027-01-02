@@ -34,9 +34,9 @@ The certificate can only be issued once the name points at the cluster, so DNS c
 visitors who already have the new address get a certificate error that they cannot skip, because Firebase Hosting
 sent them `strict-transport-security` for a year. Keep the time between steps 2 and 3 to seconds.
 
-1. On a branch, add an Ingress `cdc-directory` for `cdc.junaid.guru` to `k8s/oke/web/ingress.yaml`, a copy of
-   `cdc-directory-oci`. Do not apply it. An attempt before the DNS change fails, and Let's Encrypt allows five
-   failures an hour.
+1. The Ingress `cdc-directory` for `cdc.junaid.guru` is in `k8s/oke/web/ingress.yaml`, a copy of
+   `cdc-directory-oci`. It is applied at step 3, the moment of the DNS change. An attempt before the DNS change fails,
+   and Let's Encrypt allows five failures an hour.
 2. Change the record in Cloudflare. Wait until `dig +short cdc.junaid.guru @ruth.ns.cloudflare.com` answers
    `cloud.junaid.guru.`
 3. From that branch: `kubectl apply -k k8s/oke/web`. It uses the image `main`, the last one deployed.
