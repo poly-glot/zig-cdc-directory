@@ -19,7 +19,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#000;text-anchor:middle}
 <rect class="region" x="30" y="180" width="350" height="560" rx="14"/>
 <rect class="region" x="570" y="180" width="350" height="560" rx="14"/>
 <rect class="region" x="1110" y="180" width="350" height="560" rx="14"/>
-<text class="head" x="48" y="213">Google Cloud</text>
+<text class="head" x="48" y="213">Oracle Cloud:</text><text class="head" x="48" y="239">same cluster</text>
 <text class="head" x="588" y="213">Oracle Cloud:</text><text class="head" x="588" y="239">managed database</text>
 <text class="head" x="1128" y="213">Oracle Cloud:</text><text class="head" x="1128" y="239">Kubernetes cluster (OKE)</text>
 
@@ -28,13 +28,13 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#000;text-anchor:middle}
 <path class="edge" d="M205 132V250" marker-end="url(#a)"/>
 
 <rect class="box" x="55" y="250" width="300" height="86" rx="6"/>
-<text class="name" x="205" y="286">Firebase Hosting</text>
+<text class="name" x="205" y="286">Traefik</text>
 <text class="small" x="205" y="314">the address cdc.junaid.guru</text>
 <path class="edge" d="M205 336V420" marker-end="url(#a)"/>
 <text class="small start" x="218" y="384">every request</text>
 
 <rect class="box" x="55" y="420" width="300" height="116" rx="6"/>
-<text class="name" x="205" y="454">Cloud Run: the directory app</text>
+<text class="name" x="205" y="454">The directory app</text>
 <text class="small" x="205" y="486">web pages, search, admin.</text>
 <text class="small" x="205" y="510">Writes only to MySQL</text>
 
@@ -87,7 +87,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#000;text-anchor:middle}
 <text class="small" x="1285" y="958">MySQL again (about 12</text>
 <text class="small" x="1285" y="982">minutes), then goes back</text>
 <text class="small" x="1285" y="1006">to following changes</text>
-<text class="small" x="745" y="1057">On the cluster, the app may only leave that note, restart that one pod and read its log.</text>
+<text class="small" x="745" y="1057">The app may only leave that note, restart that one pod and read its log.</text>
 
 <rect class="region" x="30" y="1102" width="1430" height="220" rx="14"/>
 <text class="head" x="48" y="1137">How it gets deployed</text>
@@ -95,7 +95,7 @@ text{font-family:Helvetica,Arial,sans-serif;fill:#000;text-anchor:middle}
 <rect class="box" x="130" y="1196" width="270" height="56" rx="6"/>
 <text class="name" x="265" y="1231">GitHub: push to main</text>
 <rect class="box" x="760" y="1148" width="360" height="56" rx="6"/>
-<text class="name" x="940" y="1183">Cloud Run app and Hosting</text>
+<text class="name" x="940" y="1183">App on the cluster</text>
 <rect class="box" x="760" y="1244" width="360" height="56" rx="6"/>
 <text class="name" x="940" y="1279">Connector on the cluster</text>
 <path class="edge" d="M400 1224H640M640 1176V1272"/>
