@@ -468,13 +468,13 @@ ranks every link that holds any of them, once for the count and once for the pag
 
 [What runs where](docs/architecture.md) is a diagram of `cdc.junaid.guru` with a short explanation.
 
-The application can run by itself, for example on Google Cloud Run, against a MySQL and an
+The application can run by itself, against a MySQL and an
 Elasticsearch that are somewhere else, with the connector running somewhere else too. Its image holds
 the embedding model, so it needs no volume. Build it from the root once the model is fetched:
 
 ```sh
 ./fetch-model.sh
-docker buildx build --platform linux/amd64 --build-context models=models -t directory app
+docker buildx build --build-context models=models -t directory app
 ```
 
 | Setting | What |
@@ -482,8 +482,8 @@ docker buildx build --platform linux/amd64 --build-context models=models -t dire
 | `PORT` | the port to listen on, 8300 if not set |
 | `DOCKER_URL` | set it to nothing when there is no Docker to reach the connector through |
 | `KUBERNETES_URL` | the address of the Kubernetes API, when the connector runs there and the site may rebuild the index |
-| `KUBERNETES_TOKEN` | the token of the service account `cdc-directory` |
-| `KUBERNETES_TOKEN_FILE` | a file with that token, used instead of `KUBERNETES_TOKEN` and read again for every request, because the cluster renews the token it gives a pod |
+| `KUBERNETES_TOKEN` | a bearer token for the Kubernetes API |
+| `KUBERNETES_TOKEN_FILE` | a file with the token, used instead of `KUBERNETES_TOKEN` and read again for every request, because the cluster renews the token it gives a pod |
 | `KUBERNETES_CA` | the cluster's CA certificate, as PEM text |
 | `DEMO_REBUILD_INTERVAL` | the least time between two rebuilds on Kubernetes, `PT10M` if not set |
 | `ELASTICSEARCH_URL` | the address of Elasticsearch |
@@ -511,36 +511,28 @@ it deletes them first.
 
 The admin has no login. Anyone who can reach the application can change the data.
 
-Firebase Hosting in front of Cloud Run passes on one cookie only, `__session`, so that is the name of
-the cookie that holds the chosen store. Hosting also answers 504 after 60 s.
+The chosen store is kept in the cookie `__session`.
 
-`robots.txt` disallows every path for every crawler, search engines and AI bots alike. Crawler traffic on Cloud
-Run ran up the bill, so search and AI indexing were given up on 2 Jan 2027. Firebase Hosting serves the file from
-`deploy/hosting`, so a request for it does not wake Cloud Run. The application serves the same file, for an
-address without Hosting in front of it.
+`robots.txt` disallows every path for every crawler, search engines and AI bots alike. Search and AI indexing
+were given up on 2 Jan 2027, when crawler traffic ran up the hosting bill.
 
 ### How it is deployed
 
-A push to `main` runs the CI jobs and, when they pass, `.github/workflows/cd.yml` deploys. It builds the
-image, tags it with the commit, and puts it on Cloud Run. It then releases Firebase Hosting, which serves
-`cdc.junaid.guru`. It applies `k8s/oke`, with `views.txt`, to the Kubernetes cluster where the connector
-runs. A pull request runs the CI jobs only.
+A push to `main` runs the CI jobs and, when they pass, `.github/workflows/cd.yml` deploys to the Kubernetes
+cluster. It builds the image for arm64, puts it on `ghcr.io/poly-glot/zig-cdc-directory` under the commit and
+`main`, applies `k8s/oke/web` and waits for the application to answer. Beside that it applies `k8s/oke`, with
+`views.txt`, which is the connector. A pull request runs the CI jobs only.
 
-The services, the domain and the deploy identity are declared in the `firebase-cloud` repository. The
-workflow needs the repository secrets `WIF_PROVIDER` and `GCP_SA_EMAIL` for Google Cloud, and
-`OCI_CLI_USER`, `OCI_CLI_TENANCY`, `OCI_CLI_FINGERPRINT`, `OCI_CLI_KEY_CONTENT`, `OCI_CLI_REGION` and
-`OCI_OKE_CLUSTER_OCID` for the cluster.
+The workflow needs the repository secrets `OCI_CLI_USER`, `OCI_CLI_TENANCY`, `OCI_CLI_FINGERPRINT`,
+`OCI_CLI_KEY_CONTENT`, `OCI_CLI_REGION` and `OCI_OKE_CLUSTER_OCID`.
 
 The manifest sets no number of replicas, so a push does not start a connector that was paused on purpose.
 
 ### On the Kubernetes cluster
 
-Since January 2027 the application also runs on the cluster, as `cdc-oci.junaid.guru`, beside Cloud Run and on
-the same database and index. [Moving to the cluster](docs/move-to-oke.md) has the plan for `cdc.junaid.guru`.
-
-A push to `main` builds the image for arm64, puts it on `ghcr.io/poly-glot/zig-cdc-directory` under the commit
-and `main`, and applies `k8s/oke/web`. The libraries that run the embedding model, ONNX Runtime and the
-Hugging Face tokenizer, bring native code for arm64 and for amd64.
+The application runs on the cluster as `cdc.junaid.guru`, and also answers as `cdc-oci.junaid.guru`.
+[Moving to the cluster](docs/move-to-oke.md) says what is left of the move from Google Cloud. The libraries that
+run the embedding model, ONNX Runtime and the Hugging Face tokenizer, bring native code for arm64 and for amd64.
 
 It has a namespace of its own, `cdc-directory`, because it sleeps and the connector must not. The shared
 component `scale-to-zero` of `poly-glot/personal-cloud` stops it five minutes after the last request, and the
@@ -549,7 +541,7 @@ is public, so the deploy job needs no credentials for it.
 
 | Secret in `cdc-directory` | Key | What |
 |---|---|---|
-| `elasticsearch-api-key-cdc-directory` | `api-key` | the key that Cloud Run uses |
+| `elasticsearch-api-key-cdc-directory` | `api-key` | the application's Elasticsearch key |
 | `mysql-cdc-directory` | `password` | the password of the MySQL user `cdc-directory` |
 
 Both are created by hand, once, and neither command prints a value:
@@ -572,7 +564,6 @@ size". Not yet timed on the real cluster, whose processor is slower.
 | Measurement | Result |
 |---|---|
 | Start, 1 processor / 2 processors, three runs each | 8.9 to 13.5 s / 4.4 to 8.4 s |
-| Start on Cloud Run, 15 starts, for comparison | 7.8 to 11.5 s |
 | Memory after the start / after 2,100 requests, 50 at a time | 389 to 464 MiB / 618 MiB |
 | First page, application asleep, Elasticsearch awake | 9.5 and 11.8 s |
 | First page, both asleep | 41.6 to 43.5 s, and 48.1 s with 1 processor |
@@ -621,8 +612,9 @@ Anyone can press the button. One rebuild runs at a time, and a second request jo
 start `DEMO_REBUILD_INTERVAL` after the last copy ended, and until then the admin says how long that is. The demo data is not
 put back during a rebuild, and no rebuild starts while it is being put back.
 
-The service account `cdc-directory` may read and patch that one config map, read and delete that one pod, and
-read its log. It cannot change what the pod runs, and it cannot read a secret.
+The application's service account, `cdc-directory` in the namespace `cdc-directory`, may read and patch that one
+config map, read and delete that one pod, and read its log. It cannot change what the pod runs, and it cannot read
+a secret.
 
 The API key of the connector, in the secret `elasticsearch-api-key-zig-cdc`, must be allowed to delete and create both indices.
 
@@ -685,8 +677,7 @@ however little changed, because it compares every row.
 | A rename of World | 246,635 | 62 s |
 
 After a rename the connector still has to write every affected link again, so search takes longer than
-the restore to agree: 166 s longer for World. A rename of World itself held its request for 67 s, longer than Firebase Hosting
-waits: the change is made, and the page reports a failure.
+the restore to agree: 166 s longer for World. A rename of World itself held its request for 67 s.
 
 ## Elasticsearch Serverless (expected, not measured)
 
