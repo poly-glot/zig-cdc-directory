@@ -13,6 +13,7 @@ env:
   AR_REPO: europe-west2-docker.pkg.dev/firebase-cloud-491613/firebase-cloud
   GCP_PROJECT_ID: firebase-cloud-491613
   GCP_REGION: europe-west2
+  OKE_IMAGE: ghcr.io/poly-glot/zig-cdc-directory
   SERVICE: cdc-directory
 
 permissions:
@@ -111,3 +112,74 @@ jobs:
 
       - name: Wait for the rollout
         run: kubectl -n zig-cdc rollout status statefulset/zig-cdc --timeout=5m
+
+  publish-image:
+    if: github.ref == 'refs/heads/main'
+    name: Publish the arm64 image
+    needs: ci
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          password: ${{ secrets.GITHUB_TOKEN }}
+          registry: ghcr.io
+          username: ${{ github.actor }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - id: model
+        uses: actions/cache@v4
+        with:
+          key: model-${{ hashFiles('fetch-model.sh') }}
+          path: models
+
+      - if: steps.model.outputs.cache-hit != 'true'
+        name: Fetch the embedding model
+        run: ./fetch-model.sh
+
+      - name: Build and push the image
+        uses: docker/build-push-action@v6
+        with:
+          build-contexts: models=models
+          cache-from: type=gha,scope=arm64
+          cache-to: type=gha,mode=max,scope=arm64
+          context: app
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.OKE_IMAGE }}:${{ github.sha }}
+            ${{ env.OKE_IMAGE }}:main
+
+  deploy-web:
+    env:
+      OCI_CLI_FINGERPRINT: ${{ secrets.OCI_CLI_FINGERPRINT }}
+      OCI_CLI_KEY_CONTENT: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+      OCI_CLI_REGION: ${{ secrets.OCI_CLI_REGION }}
+      OCI_CLI_TENANCY: ${{ secrets.OCI_CLI_TENANCY }}
+      OCI_CLI_USER: ${{ secrets.OCI_CLI_USER }}
+    name: Deploy the application to OKE
+    needs: publish-image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oracle-actions/configure-kubectl-oke@v1.5.0
+        with:
+          cluster: ${{ secrets.OCI_OKE_CLUSTER_OCID }}
+
+      - name: Apply the manifests
+        run: |
+          kustomize edit set image "$OKE_IMAGE:$GITHUB_SHA"
+          kubectl apply -k .
+        working-directory: k8s/oke/web
+
+      - name: Wait for the rollout
+        run: kubectl -n cdc-directory rollout status deployment/cdc-directory --timeout=5m
+
+      - name: Wake it and check that it answers
+        run: curl -fsS --max-time 70 --retry 5 --retry-all-errors https://cdc-oci.junaid.guru/robots.txt

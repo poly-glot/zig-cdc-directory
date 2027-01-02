@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app: cdc-directory
+  name: cdc-directory
+  namespace: cdc-directory
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cdc-directory-web
+  namespace: zig-cdc
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cdc-directory
+subjects:
+  - kind: ServiceAccount
+    name: cdc-directory
+    namespace: cdc-directory

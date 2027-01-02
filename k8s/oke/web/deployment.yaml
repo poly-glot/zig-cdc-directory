@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: cdc-directory
+  name: cdc-directory
+  namespace: cdc-directory
+spec:
+  selector:
+    matchLabels:
+      app: cdc-directory
+  template:
+    metadata:
+      labels:
+        app: cdc-directory
+    spec:
+      containers:
+        - env:
+            - name: DEMO_REBUILD_INTERVAL
+              value: PT1H
+            - name: DEMO_RESET_AFTER
+              value: PT1H
+            - name: DOCKER_URL
+              value: ""
+            - name: ELASTICSEARCH_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  key: api-key
+                  name: elasticsearch-api-key-cdc-directory
+            - name: ELASTICSEARCH_URL
+              value: https://elasticsearch.junaid.guru
+            - name: KUBERNETES_CA
+              valueFrom:
+                configMapKeyRef:
+                  key: ca.crt
+                  name: kube-root-ca.crt
+            - name: KUBERNETES_TOKEN_FILE
+              value: /var/run/secrets/kubernetes.io/serviceaccount/token
+            - name: KUBERNETES_URL
+              value: https://kubernetes.default.svc
+            - name: MYSQL_HOST
+              value: 10.0.1.43
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  key: password
+                  name: mysql-cdc-directory
+            - name: MYSQL_PORT
+              value: "3306"
+            - name: MYSQL_USER
+              value: cdc-directory
+            - name: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+              value: "5"
+          image: ghcr.io/poly-glot/zig-cdc-directory:main
+          name: cdc-directory
+          ports:
+            - containerPort: 8300
+              name: http
+          readinessProbe:
+            httpGet:
+              path: /css/tokens.css
+              port: http
+            periodSeconds: 5
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 50m
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            failureThreshold: 120
+            httpGet:
+              path: /css/tokens.css
+              port: http
+            periodSeconds: 1
+      securityContext:
+        runAsGroup: 1000
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: cdc-directory
