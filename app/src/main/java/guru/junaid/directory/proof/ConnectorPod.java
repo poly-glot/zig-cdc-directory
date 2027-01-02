@@ -1,10 +1,15 @@
 package guru.junaid.directory.proof;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -72,10 +77,13 @@ class ConnectorPod {
     private final RestClient api;
 
     ConnectorPod(@Value("${KUBERNETES_URL}") String url,
-                 @Value("${KUBERNETES_TOKEN}") String token,
+                 @Value("${KUBERNETES_TOKEN:}") String token,
+                 @Value("${KUBERNETES_TOKEN_FILE:}") String tokenFile,
                  @Value("${KUBERNETES_CA:}") String authority) {
+        Supplier<String> current = tokenFile.isBlank() ? () -> token : () -> read(Path.of(tokenFile));
+
         this.api = HttpClients.builder(url, CONNECT_LIMIT, READ_LIMIT, trusting(authority))
-                .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token.strip())
+                .defaultRequest(request -> request.header(HttpHeaders.AUTHORIZATION, "Bearer " + current.get().strip()))
                 .build();
     }
 
@@ -127,6 +135,14 @@ class ConnectorPod {
                 .body(Map.of("data", Map.of(name, value), "metadata", Map.of("resourceVersion", read.version())))
                 .retrieve()
                 .toBodilessEntity();
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
     }
 
     private static SslBundle trusting(String authority) {
